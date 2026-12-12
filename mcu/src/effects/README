@@ -1,0 +1,31 @@
+Effects player.
+
+
+Prerequisites:
+
+ - Set SEL_OUT (JP2) jumper to MISO mode
+
+
+Effects (number shown on the 7-segment indicator):
+
+ 1 -- wave   (see wave.c,   from wave_effect):   one run = top -> bottom -> top
+ 2 -- star   (see star.c,   from star_effect):   one run = 32 jumps (8 s)
+ 3 -- splash (see splash.c, from splash_effect): one run = one splash
+ 4 -- plasma (see plasma.c):                      one run = 10 s
+
+Each effect runs 2 times, then the next one starts; after the last effect
+the sequence starts again from the first.
+
+SW5 (rt) -- go to the next effect immediately
+SW4 (lf) -- go to the previous effect immediately
+            (after SW4/SW5 the chosen effect stays, no automatic switching
+            until reset)
+SW2 (up) -- next colour of the current effect
+SW3 (dn) -- previous colour of the current effect
+
+Colours: 12 steps around the colour wheel (red, orange, yellow, ... rose),
+wrapping around. Wave and star start red; splash has one extra setting,
+"random colour for every splash", which is its default; plasma has one
+extra setting, "rainbow" (whole colour wheel), which is its default. Each effect keeps
+its own colour, also when switching between effects. Colour buttons do not
+change the indicator.
