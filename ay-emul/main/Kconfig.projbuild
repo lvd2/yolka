@@ -1,0 +1,270 @@
+menu "AY-3-8910 emulator"
+
+    menu "Audio output (built-in DAC)"
+
+        config AY_SAMPLE_RATE
+            int "Output sample rate per channel (Hz)"
+            range 22050 48000
+            default 44100
+            help
+                Output rate of each DAC channel. 44100 Hz stereo is reachable on the
+                classic ESP32 (the DAC runs from the I2S0 clock). ayumi needs
+                clock_hz < 64 * sample_rate, so 44100 allows chip clocks up to
+                about 2.82 MHz, and 32000 up to 2.05 MHz.
+
+        config AY_BLOCK_FRAMES
+            int "Frames per render block"
+            range 32 1000
+            default 128
+            help
+                Frames (stereo sample pairs) rendered per dac_continuous_write().
+                Must be a multiple of 8. Smaller blocks lower the latency and cost
+                a little more per-block overhead.
+
+        config AY_DMA_DESC_NUM
+            int "DMA descriptor count"
+            range 2 16
+            default 4
+            help
+                Number of DMA descriptors (buffers). Each one carries half a block
+                (see audio_task.c for why), so the DMA queue holds
+                DESC_NUM * BLOCK_FRAMES / 2 frames. Worst-case latency is about
+                (BLOCK_FRAMES + DESC_NUM * BLOCK_FRAMES / 2) / SAMPLE_RATE:
+                (128 + 4*64) / 44100 = 8.7 ms with the defaults.
+                Raise this if you see err_dac (underrun) counts.
+
+        config AY_DAC_CLK_APLL
+            bool "Clock the DAC from APLL"
+            default y
+            help
+                APLL can be set to an exact multiple of the needed I2S master clock,
+                so the I2S divider is an integer: exact rate, no fractional-divider
+                jitter. With PLL_D2 (160 MHz) the divider is fractional (about
+                113.38 at 44.1 kHz): the average rate is still within about 1 ppm,
+                but with some jitter. Turn this off only if APLL is needed elsewhere
+                or the chip is ESP32 rev 0 (broken APLL).
+
+        config AY_DAC_MONO
+            bool "Mono DAC output (DAC_CHANNEL_MODE_SIMUL)"
+            default n
+            help
+                Both GPIO25 and GPIO26 output the same mono mix. This halves the DMA
+                data rate. When off, output is interleaved stereo
+                (DAC_CHANNEL_MODE_ALTER): GPIO25 = left, GPIO26 = right.
+
+        config AY_DAC_FREQ_IS_PER_CHANNEL
+            bool "dac_continuous freq_hz is the per-channel rate in ALTER mode"
+            default y
+            depends on !AY_DAC_MONO
+            help
+                In the ESP-IDF v5 driver, freq_hz sets the I2S WS (frame) rate, and
+                in ALTER mode each WS period outputs one sample on each channel. So
+                freq_hz = per-channel rate, and the DMA consumes 2 * freq_hz bytes
+                per second. Leave this on. If the measured rate in the PING
+                status or the log comes out at half the setting on your IDF
+                version, turn it off: freq_hz is then set to 2 * SAMPLE_RATE.
+
+        config AY_DAC_SWAP_LR
+            bool "Swap left and right"
+            default n
+            depends on !AY_DAC_MONO
+            help
+                By default the left channel goes to GPIO25 (DAC_CHAN_0) and the right
+                to GPIO26 (DAC_CHAN_1). Turn this on if your board or IDF version
+                comes out swapped.
+
+        choice AY_QUANTIZE
+            prompt "Float to 8-bit conversion"
+            default AY_QUANTIZE_NOISE_SHAPING
+            config AY_QUANTIZE_NOISE_SHAPING
+                bool "First-order error-feedback noise shaping"
+                help
+                    Moves quantisation noise towards high frequencies (removed partly
+                    by the 16 kHz output RC filter). It is silent on digital silence.
+            config AY_QUANTIZE_TPDF
+                bool "TPDF dither (+-1 LSB)"
+                help
+                    Decorrelates the error from the signal, but adds constant
+                    low-level hiss, even on silence.
+            config AY_QUANTIZE_ROUND
+                bool "Plain rounding"
+        endchoice
+
+        config AY_OUTPUT_GAIN_PERCENT
+            int "Output gain (percent)"
+            range 10 400
+            default 100
+            help
+                100 = the worst-case sum of three full-volume channels on one side
+                (1.5 with the default pans) just reaches full scale. Higher is louder,
+                and peaks are then saturated (clipped, never wrapped).
+
+        config AY_PAN_SIDE_PERCENT
+            int "Pan position of the side channels (percent)"
+            range 0 50
+            default 10
+            help
+                In ABC mode, A is panned to this percent (0 = hard left), B to the
+                centre and C to 100 minus this. 10 gives slight crossfeed.
+
+        config AY_STARTUP_RAMP_MS
+            int "DC ramp time at startup and shutdown (ms)"
+            range 10 2000
+            default 300
+            help
+                The DAC sits at 0 V before it is enabled, and mid-scale (code 128) is
+                about 1.65 V. The output ramps 0 -> 128 (raised cosine) at power-up
+                and back at shutdown, so the output coupling capacitor charges
+                slowly and does not thump.
+
+        config AY_FADE_MS
+            int "Fade time around RESET and chip/stereo changes (ms)"
+            range 1 100
+            default 5
+
+        config AY_VOLUME_RAMP_MS
+            int "Master volume smoothing time (ms)"
+            range 1 200
+            default 10
+
+    endmenu
+
+    menu "Emulated chip defaults"
+
+        config AY_DEFAULT_CLOCK_HZ
+            int "Default chip clock (Hz)"
+            range 100000 2800000
+            default 1773400
+            help
+                1773400 = ZX Spectrum 128, 1750000 = Pentagon, 2000000 = Atari ST,
+                1000000 = Amstrad CPC. Can be changed at runtime with CONFIG.
+
+        choice AY_DEFAULT_CHIP
+            prompt "Default chip type"
+            default AY_DEFAULT_CHIP_AY
+            config AY_DEFAULT_CHIP_AY
+                bool "AY-3-8910/8912 (16-step envelope)"
+            config AY_DEFAULT_CHIP_YM
+                bool "YM2149 (32-step envelope)"
+        endchoice
+
+        choice AY_DEFAULT_STEREO
+            prompt "Default stereo mode"
+            default AY_DEFAULT_STEREO_ABC
+            config AY_DEFAULT_STEREO_ABC
+                bool "ABC"
+            config AY_DEFAULT_STEREO_ACB
+                bool "ACB"
+            config AY_DEFAULT_STEREO_MONO
+                bool "Mono"
+        endchoice
+
+        config AY_DEFAULT_VOLUME
+            int "Default master volume (0-255)"
+            range 0 255
+            default 255
+
+        choice AY_PACKAGE
+            prompt "Chip package (I/O ports)"
+            default AY_PACKAGE_8910
+            config AY_PACKAGE_8910
+                bool "AY-3-8910 (ports A and B)"
+            config AY_PACKAGE_8912
+                bool "AY-3-8912 (port A only, R15 is ignored)"
+        endchoice
+
+    endmenu
+
+    menu "Host link (UART)"
+
+        config AY_UART_PORT
+            int "UART number"
+            range 1 2
+            default 2
+
+        config AY_UART_BAUD
+            int "Baud rate"
+            range 9600 5000000
+            default 921600
+            help
+                8N1. 115200 is enough for 50 Hz FRAME playback (19 bytes per frame).
+
+        config AY_UART_RX_GPIO
+            int "RX GPIO (connect to the host's TX)"
+            default 16
+
+        config AY_UART_TX_GPIO
+            int "TX GPIO (connect to the host's RX)"
+            default 17
+
+        config AY_UART_IDLE_FLUSH_MS
+            int "Drop a partial frame after this idle time (ms, 0 = never)"
+            range 0 1000
+            default 50
+            help
+                If the line goes quiet in the middle of a frame, that frame is dropped
+                and its bytes are scanned again for a sync byte. That recovers at
+                once from a false sync, without waiting for more data.
+
+        config AY_RING_EVENTS
+            int "Event ring size (register writes, power of two)"
+            range 64 16384
+            default 1024
+            help
+                Lock-free queue between the UART task (core 0) and the audio task
+                (core 1). 8 bytes per event. 1024 events hold about 1.4 s of 50 Hz
+                FRAME data.
+
+    endmenu
+
+    menu "Timestamped writes (WRITE_REGS_AT)"
+
+        config AY_TIMELINE_LEAD_SAMPLES
+            int "Lead of the first timestamped write (samples)"
+            range 0 65535
+            default 2048
+            help
+                The first WRITE_REGS_AT after boot or RESET is placed this many samples
+                after the block in which it arrives. Later ones are placed relative to
+                the previous one (delta timeline). The lead absorbs host and USB
+                jitter. 2048 is 46 ms at 44.1 kHz.
+
+        config AY_TIMELINE_RESYNC_SAMPLES
+            int "Re-anchor the timeline when a write is this late (samples)"
+            range 1 1000000
+            default 4410
+            help
+                A late timestamped write is applied at once and counted in err_late.
+                If it is later than this, the timeline is re-anchored to now + lead,
+                so a stream that stalled recovers instead of staying late.
+
+    endmenu
+
+    menu "I/O port mirroring (R14/R15)"
+
+        config AY_IO_MIRROR
+            bool "Mirror R14/R15 to GPIOs"
+            default n
+            help
+                When a port is set to output in R7 (bit 6 = port A, bit 7 = port B),
+                drive its value on GPIOs. GPIO16/17 (UART), GPIO25/26 (DAC), 6-11
+                (flash) and 34-39 (input only) are refused.
+
+        config AY_IOA_GPIOS
+            string "Port A GPIOs, bit 0..7 (-1 = not used)"
+            default "-1,-1,-1,-1,-1,-1,-1,-1"
+            depends on AY_IO_MIRROR
+
+        config AY_IOB_GPIOS
+            string "Port B GPIOs, bit 0..7 (-1 = not used)"
+            default "-1,-1,-1,-1,-1,-1,-1,-1"
+            depends on AY_IO_MIRROR && AY_PACKAGE_8910
+
+    endmenu
+
+    config AY_STATS_LOG_INTERVAL_S
+        int "Print statistics to the console every N seconds (0 = off)"
+        range 0 3600
+        default 10
+
+endmenu
