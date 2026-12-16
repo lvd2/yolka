@@ -4,6 +4,11 @@ Effects player.
 Prerequisites:
 
  - Set SEL_OUT (JP2) jumper to MISO mode
+ - For music: ESP32 with the AY-3-8910 emulator (see ay-emul in the root of
+   this repository), connected to J2 (serial):
+     J2 pin 1 (TxD) -- ESP32 GPIO16
+     J2 pin 3 (GND) -- ESP32 GND
+   J2 pin 2 (RxD) is not used. Effects work without the ESP32 as well.
 
 
 Effects (number shown on the 7-segment indicator):
@@ -29,3 +34,10 @@ wrapping around. Wave and star start red; splash has one extra setting,
 extra setting, "rainbow" (whole colour wheel), which is its default. Each effect keeps
 its own colour, also when switching between effects. Colour buttons do not
 change the indicator.
+
+
+Music: "Jingle Bells" (James Pierpont, 1857, public domain), starts 1 s after
+reset and repeats endlessly, independently of effects and buttons. The notes
+are in song.c, which turns them into AY registers 50 times a second; music.c
+sends the registers over USART1 (921600 baud, 8N1).
+

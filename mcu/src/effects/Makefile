@@ -9,6 +9,12 @@ SIZE    = $(EXEPREFIX)$(NAMEPREFIX)size
 
 DEFINES = -DSTM32F030x6
 
+# sender library of the ESP32 AY-3-8910 emulator
+AY_LINK  = ../../../ay-emul/stm32/ay_link
+AY_PROTO = ../../../ay-emul/components/ay_proto
+INCLUDES = -I$(AY_LINK) -I$(AY_PROTO)/include
+VPATH    = $(AY_LINK):$(AY_PROTO)
+
 NOPIE = -fno-pie -no-pie
 
 CPU = -mcpu=cortex-m0 -mtune=cortex-m0 -mthumb
@@ -22,8 +28,8 @@ LINKRAM = -Tram.ld -Wl,-Map=ram.map
 LINKROM = -Trom.ld -Wl,-Map=rom.map
 
 
-CFLAGS =  $(FLTO) $(NOPIE) $(CPU) $(OPT) -std=gnu99 -g3 -ggdb $(DEFINES)
-LDFLAGS = $(FLTO) $(NOPIE) $(CPU) $(OPT) -nostartfiles -nodefaultlibs -lgcc
+CFLAGS =  $(FLTO) $(NOPIE) $(CPU) $(OPT) -std=gnu99 -g3 -ggdb $(DEFINES) $(INCLUDES)
+LDFLAGS = $(FLTO) $(NOPIE) $(CPU) $(OPT) -nostartfiles -nodefaultlibs -lc -lgcc
 
 GCC ?= $(CC)
 
@@ -32,7 +38,7 @@ all: rom.bin
 #all: rom.bin ram.bin
 
 ### Source files
-targets = startup main wave star splash plasma
+targets = startup main wave star splash plasma song music ay_link ay_proto
 
 # include dependencies for each target
 include $(targets:%=%.d)

@@ -1,0 +1,99 @@
+// Sends the song to the ESP32 AY-3-8910 emulator over the serial connector.
+//
+// PA2 -- USART1 TX -> J2 pin 1 -> ESP32 GPIO16
+//
+// USART1 TX uses DMA channel 2 with the lowest priority, so it never holds up
+// the LED data (SPI1 TX, channel 3, top priority).
+
+#include <string.h>
+
+#include "hw/stm32f0xx.h"
+#include "ay_link.h"
+#include "music.h"
+#include "song.h"
+
+#define SYSCLK_HZ   (48000000)
+#define BAUD        (921600) // AY_UART_BAUD of the emulator
+#define START_TICKS (SONG_RATE_HZ) // 1 s for the ESP32 to boot
+
+static uint8_t  tx_buf[64]; // one tick: RESET + CONFIG + FRAME = 34 bytes
+static uint32_t tx_len;
+
+// ay_link callback: collect the frames of this tick
+static int tx_write(void * user, const uint8_t * data, size_t len)
+{
+	(void)user;
+
+	if( len > sizeof(tx_buf) - tx_len )
+		return -1;
+
+	memcpy( tx_buf + tx_len, data, len );
+	tx_len += len;
+	return 0;
+}
+
+void music_init(void)
+{
+	RCC->APB2ENR |= RCC_APB2ENR_USART1EN;
+	RCC->APB2RSTR = RCC_APB2RSTR_USART1RST;
+	RCC->APB2RSTR = 0;
+
+	// 8N1, transmitter only, TX through DMA
+	USART1->BRR = (SYSCLK_HZ + BAUD/2) / BAUD;
+	USART1->CR3 = USART_CR3_DMAT;
+	USART1->CR1 = USART_CR1_TE | USART_CR1_UE;
+
+	// PA2 <- AF1 (USART1_TX); done last, so the line goes straight to idle (high)
+	GPIOA->AFR[0] = (GPIOA->AFR[0] & (~GPIO_AFRL_AFRL2_Msk)) | (1UL << GPIO_AFRL_AFRL2_Pos);
+	GPIOA->OTYPER &= ~GPIO_OTYPER_OT_2; // push-pull
+	GPIOA->OSPEEDR |= (1UL << GPIO_OSPEEDR_OSPEEDR2_Pos);
+	GPIOA->MODER = (GPIOA->MODER & (~GPIO_MODER_MODER2_Msk)) | (2UL << GPIO_MODER_MODER2_Pos);
+
+	DMA1_Channel2->CCR  = 0;
+	DMA1_Channel2->CPAR = (uint32_t)(&(USART1->TDR));
+	DMA1_Channel2->CMAR = (uint32_t)(tx_buf);
+
+	ay_link_init( tx_write, 0 );
+	song_start();
+}
+
+void music_tick(void)
+{
+	static int wait = START_TICKS;
+	static int restart = 1;
+
+	// previous tick still being sent (34 bytes take 0.4 ms, so never happens)
+	if( (DMA1_Channel2->CCR & DMA_CCR_EN) && DMA1_Channel2->CNDTR )
+		return;
+
+	tx_len = 0;
+
+	if( wait )
+	{
+		// silence notes left from before our reset, then let the ESP32 boot
+		if( wait-- == START_TICKS )
+			ay_reset();
+	}
+	else
+	{
+		uint8_t regs[14];
+
+		// set the emulator up at every start of the song, so it recovers
+		// if it was restarted or used by someone else meanwhile
+		if( restart )
+		{
+			ay_reset();
+			ay_config( SONG_CLOCK, AY_CHIP_AY, AY_STEREO_ABC, 255 );
+		}
+
+		restart = song_frame( regs );
+		ay_frame( regs, 0 );
+	}
+
+	if( tx_len )
+	{
+		DMA1_Channel2->CCR   = 0;
+		DMA1_Channel2->CNDTR = tx_len;
+		DMA1_Channel2->CCR   = DMA_CCR_MINC | DMA_CCR_DIR | DMA_CCR_EN; // 8 bit, low priority
+	}
+}

@@ -1,6 +1,8 @@
 #include <stdint.h>
 #include "hw/stm32f0xx.h"
 #include "effects.h"
+#include "music.h"
+#include "song.h"
 
 // WS2812 output:
 // PB6 -- set to 1 (fet gate)
@@ -18,6 +20,9 @@
 // SW5 "rt" (BTN4) -- PB5 -- next effect
 // SW2 "up" (BTN1) -- PF0 -- next colour of current effect
 // SW3 "dn" (BTN2) -- PF1 -- previous colour of current effect
+//
+// Music (see music.c):
+// PA2 -- USART1 TX to the ESP32 AY-3-8910 emulator
 
 //#define USE_XTAL 1
 #define DO_DMA 1
@@ -27,6 +32,7 @@
 
 #define REPEATS        (2) // runs of each effect before switching to the next
 #define DEBOUNCE_TICKS (4) // 4 x 5 ms
+#define TICKS_PER_SEC  (200) // SysTick rate
 
 static const effect_t * const effects[] = { &effect_wave, &effect_star, &effect_splash, &effect_plasma };
 #define NUM_EFFECTS ( (int)(sizeof(effects)/sizeof(effects[0])) )
@@ -252,6 +258,9 @@ void main(void)
 	NVIC_EnableIRQ(SPI1_IRQn);
 #endif
 
+	// USART1 to the sound chip emulator
+	music_init();
+
 	// init systick for 200 Hz interrupts
 	SysTick->LOAD = 480000/8/2-1;
 	SysTick->VAL  = 0;
@@ -376,6 +385,15 @@ __attribute__ ((used)) void handler_SysTick(void)
 		__SEV();
 		phase = 0;
 		regen_leds = 1;
+	}
+
+	// music runs from here and not from the main loop, so that the tempo
+	// doesn't depend on how long an effect takes to render
+	static uint32_t music_phase;
+	if( ++music_phase >= TICKS_PER_SEC/SONG_RATE_HZ )
+	{
+		music_phase = 0;
+		music_tick();
 	}
 }
 
