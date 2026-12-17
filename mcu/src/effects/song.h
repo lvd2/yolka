@@ -25,7 +25,7 @@ typedef struct
 	uint8_t bells;    // +1 at every stroke of the sleigh bells (eighth), wraps around
 } song_info_t;
 
-// go to the beginning of the song
+// go to the beginning of the song; must not be interrupted by song_frame()
 void song_start(void);
 
 // compute AY registers R0..R13 for the next 1/50 s; 0xFF in regs[13]: don't

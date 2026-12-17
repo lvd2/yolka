@@ -35,8 +35,8 @@ int wrap_color(int c, int delta, int num);
 // effect interface:
 //  start() -- reset effect state (colour is kept)
 //  step()  -- called every tick (5 ms), renders rgb[];
-//             returns 1 when one run of the effect has completed (just for
-//             information, effects are switched by the song)
+//             returns 1 when one run of the effect has completed (this ends
+//             the text only, other effects are switched by the song)
 //  color() -- change effect colour number by delta (+1/-1)
 typedef struct
 {
@@ -44,6 +44,15 @@ typedef struct
 	int  (*step)(void);
 	void (*color)(int delta);
 } effect_t;
+
+extern const effect_t effect_text;
+
+// texts of effect_text
+enum { TEXT_DIHALT, TEXT_NEW_YEAR, NUM_TEXTS };
+
+// the text the next start() of effect_text shows; after a run of one text
+// the effect takes the next one by itself
+void text_select(int t);
 
 extern const effect_t effect_lights;
 extern const effect_t effect_tree;

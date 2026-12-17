@@ -46,6 +46,7 @@ static song_info_t info; // what the last frame plays
 void song_start(void)
 {
 	pt3_start( song_pt3 );
+	info.playing = 0; // until the first frame
 }
 
 void song_get_info(song_info_t * si)

@@ -16,7 +16,10 @@ void beat_update(void)
 	music_get_info( &si );
 
 	if( !si.playing )
+	{
+		beat = (beat_t){ 0 };
 		return;
+	}
 
 	beat.playing = 1;
 	beat.part    = si.part;

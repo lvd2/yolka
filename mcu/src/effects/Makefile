@@ -17,6 +17,9 @@ VPATH    = $(AY_LINK):$(AY_PROTO)
 
 NOPIE = -fno-pie -no-pie
 
+# one byte per Cyrillic letter in strings, for text.c
+CHARSET = -finput-charset=UTF-8 -fexec-charset=CP1251
+
 CPU = -mcpu=cortex-m0 -mtune=cortex-m0 -mthumb
 
 OPT = -Og
@@ -28,7 +31,7 @@ LINKRAM = -Tram.ld -Wl,-Map=ram.map
 LINKROM = -Trom.ld -Wl,-Map=rom.map
 
 
-CFLAGS =  $(FLTO) $(NOPIE) $(CPU) $(OPT) -std=gnu99 -g3 -ggdb $(DEFINES) $(INCLUDES)
+CFLAGS =  $(FLTO) $(NOPIE) $(CPU) $(OPT) $(CHARSET) -std=gnu99 -g3 -ggdb $(DEFINES) $(INCLUDES)
 LDFLAGS = $(FLTO) $(NOPIE) $(CPU) $(OPT) -nostartfiles -nodefaultlibs -lc -lgcc
 
 GCC ?= $(CC)
@@ -38,7 +41,7 @@ all: rom.bin
 #all: rom.bin ram.bin
 
 ### Source files
-targets = startup main board beat lights tree candles snow comet plasma garland fire fireworks song pt3_player music ay_link ay_proto
+targets = startup main board beat text lights tree candles snow comet plasma garland fire fireworks song pt3_player music ay_link ay_proto
 
 # include dependencies for each target
 include $(targets:%=%.d)

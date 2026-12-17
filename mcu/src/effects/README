@@ -13,6 +13,7 @@ Prerequisites:
 
 Effects (number shown on the 7-segment indicator):
 
+ 0 -- text            (see text.c)
  1 -- music lights    (see lights.c)
  2 -- snowfall        (see snow.c)
  3 -- candles         (see candles.c)
@@ -23,9 +24,26 @@ Effects (number shown on the 7-segment indicator):
  8 -- fire            (see fire.c)
  9 -- fireworks       (see fireworks.c)
 
-The indicator has one digit, so there is no room for more than 9 effects.
+The indicator has one digit, so there is no room for more effects.
 
-All effects follow the song:
+Effect 0 is silent: it shows a text letter by letter, 10 to 12 s each:
+
+ DIHALT2027
+ С НОВЫМ ГОДОМ!!!
+
+SHOW_TEXTS in config.h chooses what happens after reset (then run make):
+
+ 1 -- the show: DIHALT2027, then all the effects with the song (one round,
+      3 min 30 s), then С НОВЫМ ГОДОМ!!!, then the device halts: the LEDs and
+      the indicator go dark, the sound chip silent, the buttons no longer
+      work. Reset starts the show again.
+ 0 -- no texts and no effect 0: the song starts right after reset, the effects
+      and the song go round endlessly
+
+For another text, add it to text.c together with the characters it needs: the
+font there has only those that are used.
+
+All the other effects follow the song:
 
  1 -- bass lights the bottom of the tree, chords the top, the melody is a row
       that goes up and down with the pitch, sleigh bells are white sparkles
@@ -56,20 +74,23 @@ LED positions, neighbours and drawing helpers for effects are in board.c.
 Wave, star and splash (wave.c, star.c, splash.c) are no longer used: the files
 are kept, but not compiled.
 
-The song has 9 parts, 20 to 31 s each, one for every effect. The next effect
-starts together with the next part, and the first one together with the song, so
-one round of all effects takes exactly one song (3 min 30 s).
+The song has 9 parts, 20 to 31 s each, one for every effect from 1 to 9. The
+next effect starts together with the next part, so a round of them takes
+exactly one song (3 min 30 s).
 
 SW5 (rt) -- go to the next effect immediately
 SW4 (lf) -- go to the previous effect immediately
             (after SW4/SW5 the chosen effect stays, no automatic switching
-            until reset)
+            until reset, and the show doesn't halt; effect 0 stops the song
+            and shows the two texts in turn, leaving it starts the song from
+            the beginning)
 SW2 (up) -- next colour of the current effect
 SW3 (dn) -- previous colour of the current effect
 
 Colours: 12 steps around the colour wheel (red, orange, yellow, ... rose),
 wrapping around. Every effect has one extra setting, which is its default:
 
+ 0 -- every letter has its own colour
  1 -- melody row coloured by pitch (only the melody colour can be changed)
  2 -- white snow
  3 -- warm candle light
@@ -84,8 +105,9 @@ Each effect keeps its own colour, also when switching between effects. Colour
 buttons do not change the indicator.
 
 
-Music: "Jingle Bells" (James Pierpont, 1857, public domain), starts 1 s after
-reset and repeats endlessly, whatever the buttons do. The verse and the chorus
+Music: "Jingle Bells" (James Pierpont, 1857, public domain), starts
+after DIHALT2027. If an effect from 1 to 9 was chosen with the buttons, the song
+repeats endlessly. The verse and the chorus
 come back in different arrangements:
 
  1 -- intro, verse

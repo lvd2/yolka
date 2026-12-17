@@ -15,10 +15,14 @@
 
 #define SYSCLK_HZ   (48000000)
 #define BAUD        (921600) // AY_UART_BAUD of the emulator
-#define START_TICKS (SONG_RATE_HZ) // 1 s for the ESP32 to boot
+#define START_TICKS (SONG_RATE_HZ) // 1 s
 
 static uint8_t  tx_buf[64]; // one tick: RESET + CONFIG + FRAME = 34 bytes
 static uint32_t tx_len;
+
+static volatile uint8_t playing;  // see music_playing()
+static volatile uint8_t hush = 1; // silence the chip; also needed after our reset,
+                                  // as it may still hold the last notes
 
 // ay_link callback: collect the frames of this tick
 static int tx_write(void * user, const uint8_t * data, size_t len)
@@ -55,12 +59,33 @@ void music_init(void)
 	DMA1_Channel2->CMAR = (uint32_t)(tx_buf);
 
 	ay_link_init( tx_write, 0 );
+}
+
+void music_start(void)
+{
+	// music_tick() runs in an interrupt
+	__disable_irq();
 	song_start();
+	playing = 1;
+	__enable_irq();
+}
+
+void music_stop(void)
+{
+	__disable_irq();
+	playing = 0;
+	hush    = 1;
+	__enable_irq();
+}
+
+int music_playing(void)
+{
+	return playing;
 }
 
 void music_tick(void)
 {
-	static int wait = START_TICKS;
+	static int wait = START_TICKS; // for the ESP32 to boot
 
 	// previous tick still being sent (34 bytes take 0.4 ms, so never happens)
 	if( (DMA1_Channel2->CCR & DMA_CCR_EN) && DMA1_Channel2->CNDTR )
@@ -69,24 +94,41 @@ void music_tick(void)
 	tx_len = 0;
 
 	if( wait )
-	{
-		// silence notes left from before our reset, then let the ESP32 boot
-		if( wait-- == START_TICKS )
-			ay_reset();
-	}
-	else
+		wait--;
+
+	if( playing && !wait )
 	{
 		uint8_t regs[14];
+		song_info_t si;
 
-		// set the emulator up at every start of the song, so it recovers
-		// if it was restarted or used by someone else meanwhile
-		if( song_frame( regs ) )
+		song_get_info( &si );
+		int first = song_frame( regs );
+
+		if( first && si.playing )
 		{
-			ay_reset();
-			ay_config( SONG_CLOCK, AY_CHIP_AY, AY_STEREO_ABC, 255 );
+			// back at the beginning: the song is over
+			playing = 0;
+			hush    = 1;
 		}
+		else
+		{
+			// set the emulator up at every start of the song, so it recovers
+			// if it was restarted or used by someone else meanwhile
+			if( first )
+			{
+				ay_reset();
+				ay_config( SONG_CLOCK, AY_CHIP_AY, AY_STEREO_ABC, 255 );
+				hush = 0;
+			}
 
-		ay_frame( regs, regs[13] != PT3_R13_KEEP );
+			ay_frame( regs, regs[13] != PT3_R13_KEEP );
+		}
+	}
+
+	if( hush )
+	{
+		hush = 0;
+		ay_reset();
 	}
 
 	if( tx_len )

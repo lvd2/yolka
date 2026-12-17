@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include "hw/stm32f0xx.h"
+#include "config.h"
 #include "effects.h"
 #include "music.h"
 #include "beat.h"
@@ -33,14 +34,23 @@
 
 #define DEBOUNCE_TICKS (4) // 4 x 5 ms
 #define TICKS_PER_SEC  (200) // SysTick rate
+#define HALT_TICKS     (40)  // 200 ms to send the last frame and silence the sound chip
 
+// by number on the indicator; 1..SONG_PARTS follow the parts of the song
 static const effect_t * const effects[] =
 {
+#if SHOW_TEXTS
+	&effect_text, // no music
+#else
+	0,
+#endif
 	&effect_lights, &effect_snow, &effect_candles, &effect_tree, &effect_comet, &effect_plasma,
 	&effect_garland, &effect_fire, &effect_fireworks
 };
-#define NUM_EFFECTS ( (int)(sizeof(effects)/sizeof(effects[0])) ) // at most 9, see show_digit();
-                                                                  // should be SONG_PARTS
+#define EFFECT_TEXT  (0)
+#define FIRST_EFFECT ( SHOW_TEXTS ? EFFECT_TEXT : EFFECT_TEXT+1 )
+#define LAST_EFFECT  ( (int)(sizeof(effects)/sizeof(effects[0])) - 1 ) // at most 9, see show_digit();
+                                                                       // should be SONG_PARTS
 
 volatile uint32_t phase = 0;
 volatile uint32_t regen_leds = 0;
@@ -66,16 +76,38 @@ void init_dma_chan3(void);
 
 void init_indicator(void);
 void show_digit(uint32_t d);
+void show_off(void);
 
 
-static int cur_effect; // index in effects[]
+static int cur_effect; // index in effects[], shown on the indicator
 static int manual;     // 1 = effect chosen with SW4/SW5, no auto switching
+static int finale;     // 1 = the last text of the show, the device halts after it
+static int halted;     // ticks left till the CPU stops, 0 = running
 
 static void select_effect(int e)
 {
-	cur_effect = (e + NUM_EFFECTS) % NUM_EFFECTS;
+	if( e > LAST_EFFECT )  e = FIRST_EFFECT;
+	if( e < FIRST_EFFECT ) e = LAST_EFFECT;
+	cur_effect = e;
 	effects[cur_effect]->start();
-	show_digit(cur_effect + 1);
+	show_digit(cur_effect);
+
+	// the text is silent, and the song starts anew after it
+	if( cur_effect == EFFECT_TEXT )
+		music_stop();
+	else if( !music_playing() )
+		music_start();
+}
+
+// the end of the show: dark and silent till reset
+static void halt(void)
+{
+	music_stop();
+	show_off();
+	for( int i=0 ; i < NUM_LED*3 ; i++ )
+		rgb[i] = 0;
+
+	halted = HALT_TICKS;
 }
 
 
@@ -276,7 +308,10 @@ void main(void)
 
 	int dma_ran = 0;
 
-	select_effect(0);
+#if SHOW_TEXTS
+	text_select( TEXT_DIHALT );
+#endif
+	select_effect(FIRST_EFFECT);
 
 	__SEV();
 	__WFE();
@@ -290,34 +325,76 @@ void main(void)
 			regen_leds = 0;
 
 
-			// buttons: switch effect immediately
-			__disable_irq();
-			int32_t ev = btn_event;
-			int32_t cev = col_event;
-			btn_event = 0;
-			col_event = 0;
-			__enable_irq();
-
-			if( ev )
+			if( halted )
 			{
-				manual = 1;
-				select_effect( cur_effect + ev );
+				// the black frame and the silence are on their way:
+				// stop, once they are sent
+				if( !--halted )
+				{
+					while( !(DMA1->ISR & DMA_ISR_TCIF3) );
+					SysTick->CTRL = 0;
+					while(1)
+						__WFI();
+				}
 			}
+			else
+			{
+				// buttons: switch effect immediately
+				__disable_irq();
+				int32_t ev = btn_event;
+				int32_t cev = col_event;
+				btn_event = 0;
+				col_event = 0;
+				__enable_irq();
 
-			// colour buttons: change colour of current effect
-			if( cev )
-				effects[cur_effect]->color( cev );
+				if( ev )
+				{
+					manual = 1;
+					select_effect( cur_effect + ev );
+				}
 
-			// what the song is doing now, for the effects
-			beat_update();
+				// colour buttons: change colour of current effect
+				if( cev )
+					effects[cur_effect]->color( cev );
 
-			// every part of the song has its own effect
-			// (only while no effect was chosen manually)
-			if( !manual && beat.part % NUM_EFFECTS != cur_effect )
-				select_effect( beat.part );
+				// what the song is doing now, for the effects
+				beat_update();
 
-			// render current effect
-			effects[cur_effect]->step();
+				if( cur_effect != EFFECT_TEXT )
+				{
+					if( !music_playing() )
+					{
+						// the song is over: just play it again if this effect
+						// was chosen manually, else end the show with the
+						// last text, or start the next round
+						if( manual )
+							music_start();
+						else
+						{
+						#if SHOW_TEXTS
+							text_select( TEXT_NEW_YEAR );
+							finale = 1;
+						#endif
+							select_effect( FIRST_EFFECT );
+						}
+					}
+					else if( !manual && beat.playing && 1+beat.part != cur_effect )
+						select_effect( 1+beat.part ); // every part has its own effect
+				}
+
+				// render current effect
+				int done = effects[cur_effect]->step();
+
+				// after the first text the song starts, with its first
+				// effect; after the last one the device halts
+				if( done && !manual && cur_effect == EFFECT_TEXT )
+				{
+					if( finale )
+						halt();
+					else
+						select_effect( EFFECT_TEXT+1 );
+				}
+			}
 
 			int i;
 
@@ -588,6 +665,11 @@ void init_indicator(void)
 	GPIOB->PUPDR &= ~(GPIO_PUPDR_PUPDR3_Msk | GPIO_PUPDR_PUPDR5_Msk);
 	GPIOF->MODER &= ~(GPIO_MODER_MODER0_Msk | GPIO_MODER_MODER1_Msk);
 	GPIOF->PUPDR &= ~(GPIO_PUPDR_PUPDR0_Msk | GPIO_PUPDR_PUPDR1_Msk);
+}
+
+void show_off(void)
+{
+	GPIOA->BSRR = SEGA_PINS; // all HIGH
 }
 
 void show_digit(uint32_t d)
