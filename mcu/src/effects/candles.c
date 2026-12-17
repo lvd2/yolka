@@ -37,11 +37,6 @@ flame[NUM_CANDLES];
 
 static int ticks; // ticks in current run
 
-// colour number: 0..NUM_HUES-1 fixed colour, COL_WARM candle light
-#define COL_WARM (NUM_HUES)
-
-static int col = COL_WARM;
-
 static void start(void)
 {
 	// light up from dark
@@ -102,14 +97,9 @@ static int step(void)
 		int level = flame[i].level;
 
 		rgb_t c;
-		if( col == COL_WARM )
-		{
-			c.r = FLAME_VAL;
-			c.g = 25 + (level >> 2); // orange, redder when weak
-			c.b = 6;
-		}
-		else
-			c = hue_rgb( HUE_NUM(col), FLAME_VAL );
+		c.r = FLAME_VAL;
+		c.g = 25 + (level >> 2); // orange, redder when weak
+		c.b = 6;
 
 		light_led( led, c, level );
 		for( int d=0 ; d < NUM_DIRS ; d++ )
@@ -120,9 +110,4 @@ static int step(void)
 	return done;
 }
 
-static void color(int delta)
-{
-	col = wrap_color( col, delta, NUM_HUES+1 );
-}
-
-const effect_t effect_candles = { start, step, color };
+const effect_t effect_candles = { start, step };

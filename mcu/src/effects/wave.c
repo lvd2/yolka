@@ -1,7 +1,7 @@
 // Wave effect over LED rows (from wave_effect).
 //
 // LEDs are grouped into 15 horizontal rows, from the top (LED63) to the
-// bottom. The current row is lit in the effect colour (red by default), the
+// bottom. The current row is lit red, the
 // rows right above and below it are dimmer. The band bounces between the top and bottom rows.
 //
 // One run: top -> bottom -> back to top.
@@ -39,7 +39,6 @@ static const uint8_t row_leds[NUM_LED] =
 static int row;   // currently lit row
 static int dir;   // +1: top to bottom, -1: bottom to top
 static int ticks; // ticks spent on current row
-static int col;   // colour number (0 = red)
 
 static void start(void)
 {
@@ -68,10 +67,9 @@ static int step(void)
 
 	fill_base();
 
-	uint8_t cr, cg, cb;
-	hue_color( col, &cr, &cg, &cb );
+	const uint8_t cr = 255, cg = 0, cb = 0; // red
 
-	// current row in effect colour, neighbour rows (up to SPREAD away) dimmer
+	// current row in red, neighbour rows (up to SPREAD away) dimmer
 	for( int r = row-SPREAD ; r <= row+SPREAD ; r++ )
 	{
 		if( r < 0 || r >= NUM_ROWS ) continue;
@@ -85,9 +83,4 @@ static int step(void)
 	return done;
 }
 
-static void color(int delta)
-{
-	col = wrap_color( col, delta, NUM_HUES );
-}
-
-const effect_t effect_wave = { start, step, color };
+const effect_t effect_wave = { start, step };

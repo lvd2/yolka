@@ -44,11 +44,6 @@ static int melting; // 1 = all flakes have landed
 static uint8_t glint_led; // last glint of lying snow, 0 = none yet
 static uint8_t glint;     // and its level
 
-// colour number: 0..NUM_HUES-1 fixed colour, COL_WHITE white
-#define COL_WHITE (NUM_HUES)
-
-static int col = COL_WHITE;
-
 static void start(void)
 {
 	for( int i=0 ; i < MAX_FLYING ; i++ ) flake[i].led = 0;
@@ -210,9 +205,7 @@ static int step(void)
 		done = 1;
 	}
 
-	rgb_t c = { SNOW_VAL, SNOW_VAL, SNOW_VAL };
-	if( col != COL_WHITE )
-		c = hue_rgb( HUE_NUM(col), SNOW_VAL );
+	static const rgb_t c = { SNOW_VAL, SNOW_VAL, SNOW_VAL };
 
 	fill_color( 0, 0, SKY_BLUE );
 
@@ -237,9 +230,4 @@ static int step(void)
 	return done;
 }
 
-static void color(int delta)
-{
-	col = wrap_color( col, delta, NUM_HUES+1 );
-}
-
-const effect_t effect_snow = { start, step, color };
+const effect_t effect_snow = { start, step };

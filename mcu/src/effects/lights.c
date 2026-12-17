@@ -39,12 +39,6 @@ static uint8_t mel[NUM_ROWS];  // melody level of every row
 static uint8_t spark[NUM_LED]; // sparkle level of every LED
 static int ticks;              // ticks in current run
 
-// colour number of the melody: 0..NUM_HUES-1 fixed colour,
-// COL_PITCH colour depends on the note
-#define COL_PITCH (NUM_HUES)
-
-static int col = COL_PITCH;
-
 static void start(void)
 {
 	for( int i=0 ; i < NUM_ROWS ; i++ ) mel[i]   = 0;
@@ -99,11 +93,7 @@ static int step(void)
 			light_led( led, col_bass, beat.bass );
 
 		if( mel[row] )
-		{
-			uint32_t h = (col == COL_PITCH) ? PITCH_HUE( NUM_ROWS-1-row )
-			                                : HUE_NUM( col );
-			light_led( led, hue_rgb( h, 160 ), mel[row] );
-		}
+			light_led( led, hue_rgb( PITCH_HUE( NUM_ROWS-1-row ), 160 ), mel[row] );
 
 		light_led( led, col_spark, spark[led-1] );
 	}
@@ -111,9 +101,4 @@ static int step(void)
 	return done;
 }
 
-static void color(int delta)
-{
-	col = wrap_color( col, delta, NUM_HUES+1 );
-}
-
-const effect_t effect_lights = { start, step, color };
+const effect_t effect_lights = { start, step };

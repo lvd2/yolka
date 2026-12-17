@@ -3,8 +3,8 @@
 // LEDs are grouped into 9 concentric rings around LED23. The current ring
 // is lit in the splash colour, the rings right inside and outside it are
 // dimmer. Every 300 ms the ring moves one step outward; once it has left
-// the board, a new splash starts. Colour is fixed, or (default) a random
-// colour for every splash.
+// the board, a new splash starts. Every splash has
+// a random colour.
 //
 // One run: one splash.
 
@@ -36,18 +36,10 @@ static int ring;  // currently lit ring
 static int ticks; // ticks spent on current ring
 static uint8_t cr, cg, cb; // colour of current splash
 
-// colour number: 0..NUM_HUES-1 fixed colour, COL_RANDOM random colour per splash
-#define COL_RANDOM (NUM_HUES)
-
-static int col = COL_RANDOM;
-
 // pick colour for a new splash
 static void new_color(void)
 {
-	if( col == COL_RANDOM )
-		wheel_color( rnd() % HUE_MAX, &cr, &cg, &cb );
-	else
-		hue_color( col, &cr, &cg, &cb );
+	wheel_color( rnd() % HUE_MAX, &cr, &cg, &cb );
 }
 
 static void start(void)
@@ -90,10 +82,4 @@ static int step(void)
 	return done;
 }
 
-static void color(int delta)
-{
-	col = wrap_color( col, delta, NUM_HUES+1 );
-	new_color(); // apply now
-}
-
-const effect_t effect_splash = { start, step, color };
+const effect_t effect_splash = { start, step };

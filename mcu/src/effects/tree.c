@@ -39,12 +39,6 @@ static const rgb_t palette[] =
 static uint32_t t;    // time, never reset, so that baubles don't jump
 static int ticks;     // ticks in current run
 
-// colour number of the baubles: 0..NUM_HUES-1 fixed colour,
-// COL_MIXED different colours
-#define COL_MIXED (NUM_HUES)
-
-static int col = COL_MIXED;
-
 static void start(void)
 {
 	ticks = 0;
@@ -82,8 +76,7 @@ static int step(void)
 		if( level < hit ) level = hit;
 
 		set_led( led, 0, 0, 0 );
-		light_led( led, col == COL_MIXED ? palette[p]
-		                                 : hue_rgb( HUE_NUM(col), BAUBLE_VAL ), level );
+		light_led( led, palette[p], level );
 		n++;
 	}
 
@@ -95,9 +88,4 @@ static int step(void)
 	return done;
 }
 
-static void color(int delta)
-{
-	col = wrap_color( col, delta, NUM_HUES+1 );
-}
-
-const effect_t effect_tree = { start, step, color };
+const effect_t effect_tree = { start, step };

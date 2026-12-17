@@ -38,7 +38,4 @@ int tri(uint32_t ph);
 // hue h (0..HUE_MAX-1) with the largest component equal to max
 rgb_t hue_rgb(uint32_t h, uint8_t max);
 
-// same for colour number 0..NUM_HUES-1
-#define HUE_NUM(n) ( (uint32_t)(n) * (HUE_MAX/NUM_HUES) )
-
 #endif

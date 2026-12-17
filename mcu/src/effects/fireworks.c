@@ -48,11 +48,6 @@ static int bursts;       // in this run
 static uint8_t crackle;       // level
 static uint32_t crackle_seed; // which LEDs, changes with every stroke
 
-// colour number: 0..NUM_HUES-1 fixed colour, COL_RANDOM random for every burst
-#define COL_RANDOM (NUM_HUES)
-
-static int col = COL_RANDOM;
-
 static void start(void)
 {
 	for( int i=0 ; i < NUM_BURSTS ; i++ ) burst[i].led = 0;
@@ -101,7 +96,7 @@ static void explode(int led)
 {
 	burst[next_burst].led = led;
 	burst[next_burst].age = 0;
-	burst[next_burst].c   = hue_rgb( col == COL_RANDOM ? rnd() % HUE_MAX : HUE_NUM(col), 255 );
+	burst[next_burst].c   = hue_rgb( rnd() % HUE_MAX, 255 );
 	next_burst = (next_burst+1) % NUM_BURSTS;
 }
 
@@ -194,9 +189,4 @@ static int step(void)
 	return done;
 }
 
-static void color(int delta)
-{
-	col = wrap_color( col, delta, NUM_HUES+1 );
-}
-
-const effect_t effect_fireworks = { start, step, color };
+const effect_t effect_fireworks = { start, step };

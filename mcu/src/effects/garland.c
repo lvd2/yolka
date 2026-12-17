@@ -53,11 +53,6 @@ static uint32_t n;  // eighths in this mode, even = on the beat
 static uint32_t t;  // ticks in this mode
 static uint32_t on; // MODE_TWINKLE: bit mask of wires
 
-// colour number: 0..NUM_HUES-1 fixed colour, COL_WIRES one colour per wire
-#define COL_WIRES (NUM_HUES)
-
-static int col = COL_WIRES;
-
 static void start(void)
 {
 	for( int w=0 ; w < NUM_WIRES ; w++ ) level[w] = 0;
@@ -124,20 +119,13 @@ static int step(void)
 
 	fill_color( 0, GREEN, 0 );
 
-	rgb_t fixed = hue_rgb( HUE_NUM(col % NUM_HUES), BULB_VAL );
-
 	for( int led=1 ; led <= NUM_LED ; led++ )
 	{
 		int w = led % NUM_WIRES;
-		light_led( led, col == COL_WIRES ? wire_col[w] : fixed, level[w] );
+		light_led( led, wire_col[w], level[w] );
 	}
 
 	return done;
 }
 
-static void color(int delta)
-{
-	col = wrap_color( col, delta, NUM_HUES+1 );
-}
-
-const effect_t effect_garland = { start, step, color };
+const effect_t effect_garland = { start, step };

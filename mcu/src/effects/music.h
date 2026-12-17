@@ -15,6 +15,10 @@ void music_start(void);
 // silence (call from the main loop only)
 void music_stop(void);
 
+// change the volume by delta steps (+1/-1), from silence to full; it is full
+// after reset (call from the main loop only)
+void music_volume(int delta);
+
 // 1 from music_start() till the end of the song or music_stop()
 int music_playing(void);
 

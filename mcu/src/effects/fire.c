@@ -44,11 +44,6 @@ static struct
 ember[NUM_EMBERS];
 static int next_ember;
 
-// colour number: 0..NUM_HUES-1 fire of one colour, COL_FIRE natural
-#define COL_FIRE (NUM_HUES)
-
-static int col = COL_FIRE;
-
 static void start(void)
 {
 	for( int i=0 ; i < NUM_LED    ; i++ ) heat[i] = fuel[i] = shown[i] = 0;
@@ -154,8 +149,6 @@ static int step(void)
 	if( beat.new_note )
 		throw_ember( beat.pitch );
 
-	rgb_t fixed = hue_rgb( HUE_NUM(col % NUM_HUES), 200 );
-	static const rgb_t white = { 90, 90, 90 };
 	static const rgb_t spark = { 255, 150, 40 };
 
 	fill_color( 0, 0, 0 );
@@ -168,9 +161,7 @@ static int step(void)
 		int h = shown[i] + (shown[i] * lift >> 10);
 		if( h > 255 ) h = 255;
 
-		light_led( i+1, col == COL_FIRE ? fire_color( h ) : fixed, h );
-		if( col != COL_FIRE && h > 200 )
-			light_led( i+1, white, (h - 200) * 4 );
+		light_led( i+1, fire_color( h ), h );
 	}
 
 	for( int i=0 ; i < NUM_EMBERS ; i++ )
@@ -179,19 +170,13 @@ static int step(void)
 		move_ember( i );
 		if( !ember[i].led ) continue;
 
-		rgb_t c = col == COL_FIRE ? spark : fixed;
 		int in = ember[i].level * ember[i].t / EMBER_TICKS;
-		light_led( ember[i].led, c, in );
+		light_led( ember[i].led, spark, in );
 		if( ember[i].prev )
-			light_led( ember[i].prev, c, ember[i].level - in );
+			light_led( ember[i].prev, spark, ember[i].level - in );
 	}
 
 	return done;
 }
 
-static void color(int delta)
-{
-	col = wrap_color( col, delta, NUM_HUES+1 );
-}
-
-const effect_t effect_fire = { start, step, color };
+const effect_t effect_fire = { start, step };

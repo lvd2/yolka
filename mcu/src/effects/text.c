@@ -208,11 +208,6 @@ void text_select(int t)
 	cur = t;
 }
 
-// colour number: 0..NUM_HUES-1 one colour, COL_MIX every letter has its own
-#define COL_MIX (NUM_HUES)
-
-static int col = COL_MIX;
-
 static void start(void)
 {
 	text     = texts[cur];
@@ -232,7 +227,8 @@ static void draw_letter(int i, int dx)
 		if( ++g == font+NUM_GLYPHS )
 			return; // not in the font: a space
 
-	rgb_t c = hue_rgb( col == COL_MIX ? (uint32_t)(i * HUE_MAX / text_len) : HUE_NUM(col), TEXT_VAL );
+	// every letter has its own colour
+	rgb_t c = hue_rgb( i * HUE_MAX / text_len, TEXT_VAL );
 
 	for( int led=1 ; led <= NUM_LED ; led++ )
 	{
@@ -274,11 +270,6 @@ static int step(void)
 	return done;
 }
 
-static void color(int delta)
-{
-	col = wrap_color( col, delta, NUM_HUES+1 );
-}
-
-const effect_t effect_text = { start, step, color };
+const effect_t effect_text = { start, step };
 
 #endif

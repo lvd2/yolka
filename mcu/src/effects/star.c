@@ -1,7 +1,7 @@
 // Star effect: NUM_STARS stars wandering over the board (from star_effect).
 //
 // LEDs form a triangular lattice, so an inner LED has 6 nearest neighbours.
-// A star is one LED lit in the effect colour (red by default), with its
+// A star is one LED lit red, with its
 // 4 diagonal neighbours (an X shape) lit dimmer. Every 250 ms each star jumps
 // to a random nearest neighbour, never straight back unless that is a dead
 // end, and never onto another star's centre.
@@ -97,7 +97,6 @@ static int star[NUM_STARS]; // LED at star centre
 static int prev[NUM_STARS]; // LED the star came from (0 = none)
 static int ticks; // ticks spent on current LED
 static int steps; // jumps done in this run
-static int col;   // colour number (0 = red)
 
 static void start(void)
 {
@@ -155,8 +154,7 @@ static int step(void)
 
 	fill_base();
 
-	uint8_t cr, cg, cb;
-	hue_color( col, &cr, &cg, &cb );
+	const uint8_t cr = 255, cg = 0, cb = 0; // red
 
 	// diagonal neighbours dimmer, then centres in effect colour on top
 	for( s=0 ; s < NUM_STARS ; s++ )
@@ -169,9 +167,4 @@ static int step(void)
 	return done;
 }
 
-static void color(int delta)
-{
-	col = wrap_color( col, delta, NUM_HUES );
-}
-
-const effect_t effect_star = { start, step, color };
+const effect_t effect_star = { start, step };

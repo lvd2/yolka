@@ -84,25 +84,9 @@ SW4 (lf) -- go to the previous effect immediately
             until reset, and the show doesn't halt; effect 0 stops the song
             and shows the two texts in turn, leaving it starts the song from
             the beginning)
-SW2 (up) -- next colour of the current effect
-SW3 (dn) -- previous colour of the current effect
-
-Colours: 12 steps around the colour wheel (red, orange, yellow, ... rose),
-wrapping around. Every effect has one extra setting, which is its default:
-
- 0 -- every letter has its own colour
- 1 -- melody row coloured by pitch (only the melody colour can be changed)
- 2 -- white snow
- 3 -- warm candle light
- 4 -- baubles of different colours (only their colour can be changed)
- 5 -- coloured by melody note
- 6 -- rainbow (whole colour wheel)
- 7 -- red, yellow, green and blue bulbs
- 8 -- natural fire (the others are "cold" fire of one colour)
- 9 -- random colour for every burst
-
-Each effect keeps its own colour, also when switching between effects. Colour
-buttons do not change the indicator.
+SW2 (up) -- volume up
+SW3 (dn) -- volume down
+            (10 steps from full volume to silence; full volume after reset)
 
 
 Music: "Jingle Bells" (James Pierpont, 1857, public domain), starts

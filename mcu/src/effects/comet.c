@@ -28,11 +28,6 @@ static int pos; // head, 1/256 LED from the beginning of the path
 static int dir; // 0: from LED1 to LED64, 1: back
 static uint16_t hue[NUM_LED]; // colour the head had at every LED, in path order
 
-// colour number: 0..NUM_HUES-1 fixed colour, COL_PITCH by melody note
-#define COL_PITCH (NUM_HUES)
-
-static int col = COL_PITCH;
-
 static void start(void)
 {
 	pos = -256;
@@ -72,7 +67,7 @@ static int step(void)
 
 		int led = dir ? NUM_LED-i : i+1;
 
-		light_led( led, hue_rgb( col == COL_PITCH ? hue[i] : HUE_NUM( col ), COMET_VAL ), level );
+		light_led( led, hue_rgb( hue[i], COMET_VAL ), level );
 		if( behind < HEAD_LEN*256 )
 			light_led( led, white, level * beat.note >> 8 );
 	}
@@ -80,9 +75,4 @@ static int step(void)
 	return done;
 }
 
-static void color(int delta)
-{
-	col = wrap_color( col, delta, NUM_HUES+1 );
-}
-
-const effect_t effect_comet = { start, step, color };
+const effect_t effect_comet = { start, step };

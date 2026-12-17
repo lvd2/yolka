@@ -20,6 +20,13 @@
 static uint8_t  tx_buf[64]; // one tick: RESET + CONFIG + FRAME = 34 bytes
 static uint32_t tx_len;
 
+// volume steps, emulator level 0..255: 3 dB each, then silence
+static const uint8_t volumes[] = { 0, 11, 16, 23, 32, 45, 64, 90, 128, 181, 255 };
+#define NUM_VOLUMES ( (int)(sizeof(volumes)/sizeof(volumes[0])) )
+
+static volatile uint8_t volume = NUM_VOLUMES-1; // index in volumes[]
+static volatile uint8_t new_volume;             // 1 = the emulator doesn't know it yet
+
 static volatile uint8_t playing;  // see music_playing()
 static volatile uint8_t hush = 1; // silence the chip; also needed after our reset,
                                   // as it may still hold the last notes
@@ -78,6 +85,16 @@ void music_stop(void)
 	__enable_irq();
 }
 
+void music_volume(int delta)
+{
+	int v = volume + delta;
+	if( v < 0 || v >= NUM_VOLUMES )
+		return;
+
+	volume     = v;
+	new_volume = 1;
+}
+
 int music_playing(void)
 {
 	return playing;
@@ -117,8 +134,13 @@ void music_tick(void)
 			if( first )
 			{
 				ay_reset();
-				ay_config( SONG_CLOCK, AY_CHIP_AY, AY_STEREO_ABC, 255 );
 				hush = 0;
+			}
+			if( first || new_volume )
+			{
+				// if only the volume changes, the sound goes on
+				new_volume = 0;
+				ay_config( SONG_CLOCK, AY_CHIP_AY, AY_STEREO_ABC, volumes[volume] );
 			}
 
 			ay_frame( regs, regs[13] != PT3_R13_KEEP );

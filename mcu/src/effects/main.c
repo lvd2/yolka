@@ -20,8 +20,8 @@
 // Buttons (external pull-up, pressed = LOW):
 // SW4 "lf" (BTN3) -- PB3 -- previous effect
 // SW5 "rt" (BTN4) -- PB5 -- next effect
-// SW2 "up" (BTN1) -- PF0 -- next colour of current effect
-// SW3 "dn" (BTN2) -- PF1 -- previous colour of current effect
+// SW2 "up" (BTN1) -- PF0 -- volume up
+// SW3 "dn" (BTN2) -- PF1 -- volume down
 //
 // Music (see music.c):
 // PA2 -- USART1 TX to the ESP32 AY-3-8910 emulator
@@ -55,7 +55,7 @@ static const effect_t * const effects[] =
 volatile uint32_t phase = 0;
 volatile uint32_t regen_leds = 0;
 volatile int32_t  btn_event = 0; // effect: +1 next, -1 previous, 0 none
-volatile int32_t  col_event = 0; // colour: +1 next, -1 previous, 0 none
+volatile int32_t  vol_event = 0; // volume: +1 up, -1 down, 0 none
 
 volatile uint8_t rgb[3*NUM_LED];
 volatile uint8_t map_color[1024];
@@ -342,9 +342,9 @@ void main(void)
 				// buttons: switch effect immediately
 				__disable_irq();
 				int32_t ev = btn_event;
-				int32_t cev = col_event;
+				int32_t vev = vol_event;
 				btn_event = 0;
-				col_event = 0;
+				vol_event = 0;
 				__enable_irq();
 
 				if( ev )
@@ -353,9 +353,8 @@ void main(void)
 					select_effect( cur_effect + ev );
 				}
 
-				// colour buttons: change colour of current effect
-				if( cev )
-					effects[cur_effect]->color( cev );
+				if( vev )
+					music_volume( vev );
 
 				// what the song is doing now, for the effects
 				beat_update();
@@ -460,8 +459,8 @@ __attribute__ ((used)) void handler_SysTick(void)
 
 	if( debounce(&cnt_l, &st_l, !(idr  & GPIO_IDR_3)) ) btn_event = -1; // SW4
 	if( debounce(&cnt_r, &st_r, !(idr  & GPIO_IDR_5)) ) btn_event = +1; // SW5
-	if( debounce(&cnt_u, &st_u, !(idrf & GPIO_IDR_0)) ) col_event = +1; // SW2
-	if( debounce(&cnt_d, &st_d, !(idrf & GPIO_IDR_1)) ) col_event = -1; // SW3
+	if( debounce(&cnt_u, &st_u, !(idrf & GPIO_IDR_0)) ) vol_event = +1; // SW2
+	if( debounce(&cnt_d, &st_d, !(idrf & GPIO_IDR_1)) ) vol_event = -1; // SW3
 
 
 	phase++;
@@ -606,19 +605,6 @@ void wheel_color(uint32_t h, uint8_t * r, uint8_t * g, uint8_t * b)
 		case 4:  *r = f;     *g = 0;     *b = 255;   break; // blue   -> magenta
 		default: *r = 255;   *g = 0;     *b = 255-f; break; // magenta-> red
 	}
-}
-
-void hue_color(int n, uint8_t * r, uint8_t * g, uint8_t * b)
-{
-	wheel_color( (uint32_t)n * (HUE_MAX/NUM_HUES), r, g, b );
-}
-
-int wrap_color(int c, int delta, int num)
-{
-	c += delta;
-	if( c >= num ) c = 0;
-	if( c < 0 )    c = num-1;
-	return c;
 }
 
 

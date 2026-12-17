@@ -2,13 +2,12 @@
 //
 // Every LED gets a value that is the sum of 4 sine waves over its PCB
 // position: a horizontal, a vertical, a diagonal and a slowly rotating one,
-// each drifting with its own speed. The value picks the colour: either a
-// position on the colour wheel (default, "rainbow", hues also drift slowly)
-// or the brightness of one fixed colour.
+// each drifting with its own speed. The value picks the position on the colour
+// wheel, hues also drift slowly.
 //
 // Music: the plasma flows faster and gets brighter on the beat, more so with
-// the bass than with the chords. In rainbow mode the melody shifts the colours:
-// the higher the note, the further.
+// the bass than with the chords. The melody shifts the colours: the higher the
+// note, the further.
 //
 // All 64 LEDs are lit at once, so brightness is capped at MAX_VAL.
 //
@@ -36,7 +35,7 @@
 #define V_XY  (-75)
 #define V_ROT (110)
 #define V_ANG (13)  // rotation of the rotating wave (one turn in ~25 s)
-#define V_HUE (1)   // hue drift in rainbow mode, HUE_MAX units per tick
+#define V_HUE (1)   // hue drift, HUE_MAX units per tick
 
 // round( 127*sin(2*pi*i/256) )
 static const int8_t sin_tab[256] =
@@ -71,14 +70,9 @@ static int cos8(uint32_t ph)
 }
 
 static uint32_t t_x, t_y, t_xy, t_rot, ang; // wave phases, 8.8 fixed point
-static uint32_t hue_off;                     // rainbow hue drift
+static uint32_t hue_off;                     // hue drift
 static uint32_t hue_note;                    // hue shift by the melody
 static int ticks;                            // ticks in current run
-
-// colour number: 0..NUM_HUES-1 fixed colour, COL_RAINBOW whole colour wheel
-#define COL_RAINBOW (NUM_HUES)
-
-static int col = COL_RAINBOW;
 
 static void start(void)
 {
@@ -115,10 +109,6 @@ static int step(void)
 	int ca = cos8( ang );
 	int sa = sin8( ang );
 
-	uint8_t cr = 0, cg = 0, cb = 0;
-	if( col != COL_RAINBOW )
-		hue_color( col, &cr, &cg, &cb );
-
 	for( int i=0 ; i < NUM_LED ; i++ )
 	{
 		// position in 1/4 half LED pitch, true aspect (row = 1.75 half pitch)
@@ -136,34 +126,13 @@ static int step(void)
 
 		uint32_t v = (uint32_t)(s + 4*127) >> 2; // 0..254
 
+		// value -> almost one turn of the colour wheel
 		uint8_t r, g, b;
-		if( col == COL_RAINBOW )
-		{
-			// value -> almost one turn of the colour wheel
-			uint32_t h = (hue_off + hue_note + v*6) % HUE_MAX;
-			wheel_color( h, &r, &g, &b );
-			r = (r * val) >> 8;
-			g = (g * val) >> 8;
-			b = (b * val) >> 8;
-		}
-		else
-		{
-			// value -> brightness, squared for deeper troughs
-			uint32_t br = (v * v * val) >> 16;
-			r = (cr * br) >> 8;
-			g = (cg * br) >> 8;
-			b = (cb * br) >> 8;
-		}
-
-		set_led( i+1, r, g, b );
+		wheel_color( (hue_off + hue_note + v*6) % HUE_MAX, &r, &g, &b );
+		set_led( i+1, (r * val) >> 8, (g * val) >> 8, (b * val) >> 8 );
 	}
 
 	return done;
 }
 
-static void color(int delta)
-{
-	col = wrap_color( col, delta, NUM_HUES+1 );
-}
-
-const effect_t effect_plasma = { start, step, color };
+const effect_t effect_plasma = { start, step };
