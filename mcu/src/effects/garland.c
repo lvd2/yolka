@@ -93,7 +93,9 @@ static int step(void)
 		on ^= 1 + rnd() % ((1U << NUM_WIRES) - 1); // always changes
 	}
 
-	if( beat.bar && ++bars >= MODE_BARS )
+	if( beat.bar && t == 1 )
+		n = 0; // effect started together with this bar
+	else if( beat.bar && ++bars >= MODE_BARS )
 	{
 		bars = 0;
 		n    = 0;

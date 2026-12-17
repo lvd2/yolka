@@ -19,6 +19,7 @@ void beat_update(void)
 		return;
 
 	beat.playing = 1;
+	beat.part    = si.part;
 
 	beat.pulse = 255 - si.beat_age * (256/SONG_FR_BEAT);
 	beat.bass  = (si.beat & 1) ? 0 : beat.pulse;

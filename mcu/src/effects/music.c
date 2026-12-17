@@ -10,6 +10,7 @@
 #include "hw/stm32f0xx.h"
 #include "ay_link.h"
 #include "music.h"
+#include "pt3_player.h"
 #include "song.h"
 
 #define SYSCLK_HZ   (48000000)
@@ -60,7 +61,6 @@ void music_init(void)
 void music_tick(void)
 {
 	static int wait = START_TICKS;
-	static int restart = 1;
 
 	// previous tick still being sent (34 bytes take 0.4 ms, so never happens)
 	if( (DMA1_Channel2->CCR & DMA_CCR_EN) && DMA1_Channel2->CNDTR )
@@ -80,14 +80,13 @@ void music_tick(void)
 
 		// set the emulator up at every start of the song, so it recovers
 		// if it was restarted or used by someone else meanwhile
-		if( restart )
+		if( song_frame( regs ) )
 		{
 			ay_reset();
 			ay_config( SONG_CLOCK, AY_CHIP_AY, AY_STEREO_ABC, 255 );
 		}
 
-		restart = song_frame( regs );
-		ay_frame( regs, 0 );
+		ay_frame( regs, regs[13] != PT3_R13_KEEP );
 	}
 
 	if( tx_len )

@@ -38,7 +38,7 @@ all: rom.bin
 #all: rom.bin ram.bin
 
 ### Source files
-targets = startup main board beat lights tree candles snow comet plasma garland fire fireworks song music ay_link ay_proto
+targets = startup main board beat lights tree candles snow comet plasma garland fire fireworks song pt3_player music ay_link ay_proto
 
 # include dependencies for each target
 include $(targets:%=%.d)
@@ -63,6 +63,8 @@ rom.elf: $(targets:%=%.o)
 #	$(GCC) -MM $(CPPFLAGS) $< | \
 #		sed 's,\($*\)\.o[ :]*,\1.o $@ : ,g' > $@
 
+
+song.o: xmas_song.pt3
 
 %.o: %.c Makefile
 	$(CC) $(CFLAGS) -c -o $@ $<

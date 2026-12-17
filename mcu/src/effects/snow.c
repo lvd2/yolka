@@ -9,12 +9,13 @@
 // with the sleigh bells (every eighth note). The bells also make the lying
 // snow glint, and it glows a little brighter with the bass.
 //
-// One run: one snowfall, 12 to 14 s.
+// One run: one snowfall, 13 to 15 s; its part of the song (31 s) has room for
+// two.
 
 #include "board.h"
 #include "beat.h"
 
-#define NUM_FLAKES (28)  // flakes per snowfall, fills about 3 bottom rows
+#define NUM_FLAKES (31)  // flakes per snowfall, fills about 3 bottom rows
 #define MAX_FLYING (8)   // flakes in the air at a time
 #define STEP_TICKS (32)  // ticks (5 ms each) per step = an eighth note
 #define HOLD_TICKS (200) // ticks before the snow starts melting

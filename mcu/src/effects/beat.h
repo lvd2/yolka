@@ -10,6 +10,7 @@
 typedef struct
 {
 	uint8_t playing;  // 0 until the song starts; everything else is 0 then
+	uint8_t part;     // part of the song, 0..SONG_PARTS-1; one per effect
 
 	// levels: 255 at the stroke, then fading to 0
 	uint8_t bass;     // beats 1 and 3

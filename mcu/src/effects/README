@@ -13,15 +13,15 @@ Prerequisites:
 
 Effects (number shown on the 7-segment indicator):
 
- 1 -- music lights   (see lights.c):  one run = 10 s
- 2 -- snowfall       (see snow.c):    one run = one snowfall (12 to 14 s)
- 3 -- candles        (see candles.c): one run = 10 s
- 4 -- decorated tree (see tree.c):    one run = 10 s
- 5 -- garland comet  (see comet.c):   one run = there and back (6 s)
- 6 -- plasma         (see plasma.c):  one run = 10 s
- 7 -- classic garland (see garland.c): one run = 4 of its 8 modes (10 s)
- 8 -- fire           (see fire.c):    one run = 10 s
- 9 -- fireworks      (see fireworks.c): one run = 16 bursts (10 s)
+ 1 -- music lights    (see lights.c)
+ 2 -- snowfall        (see snow.c)
+ 3 -- candles         (see candles.c)
+ 4 -- decorated tree  (see tree.c)
+ 5 -- garland comet   (see comet.c)
+ 6 -- plasma          (see plasma.c)
+ 7 -- classic garland (see garland.c)
+ 8 -- fire            (see fire.c)
+ 9 -- fireworks       (see fireworks.c)
 
 The indicator has one digit, so there is no room for more than 9 effects.
 
@@ -56,8 +56,9 @@ LED positions, neighbours and drawing helpers for effects are in board.c.
 Wave, star and splash (wave.c, star.c, splash.c) are no longer used: the files
 are kept, but not compiled.
 
-Each effect runs 2 times, then the next one starts; after the last effect
-the sequence starts again from the first.
+The song has 9 parts, 20 to 31 s each, one for every effect. The next effect
+starts together with the next part, and the first one together with the song, so
+one round of all effects takes exactly one song (3 min 30 s).
 
 SW5 (rt) -- go to the next effect immediately
 SW4 (lf) -- go to the previous effect immediately
@@ -84,7 +85,28 @@ buttons do not change the indicator.
 
 
 Music: "Jingle Bells" (James Pierpont, 1857, public domain), starts 1 s after
-reset and repeats endlessly, independently of effects and buttons. The notes
-are in song.c, which turns them into AY registers 50 times a second; music.c
-sends the registers over USART1 (921600 baud, 8N1).
+reset and repeats endlessly, whatever the buttons do. The verse and the chorus
+come back in different arrangements:
 
+ 1 -- intro, verse
+ 2 -- chorus, half of it again with variations
+ 3 -- interlude, verse with variations
+ 4 -- chorus in swing
+ 5 -- chorus in C minor as a music box
+ 6 -- solo in C minor
+ 7 -- verse with a counter-melody
+ 8 -- bridge, chorus in D major with everything at once
+ 9 -- end of the chorus in E major, quiet ending
+
+It uses the usual tricks of the chip: bass made with the envelope generator,
+chords as fast arpeggios, echo, slides and drums mixed into the bass channel.
+
+The music is a ProTracker 3 module, xmas_song.pt3, linked into the firmware as it is.
+Open it in Vortex Tracker II to change it, save it as .pt3 and run make. Set the
+chip frequency there to 1.75 MHz, as the firmware does, for the right pitch.
+pt3_player.c is a player for any such module: 50 times a second it computes the AY
+registers, and music.c sends them over USART1 (921600 baud, 8N1).
+
+The lights follow the module as well, see song.c: a beat is 4 rows or 16 frames,
+melody notes are taken from channel B, and a table there says at which position
+every part of the song starts. Another song needs its own table.

@@ -31,7 +31,6 @@
 
 #define DELAY    (1)
 
-#define REPEATS        (2) // runs of each effect before switching to the next
 #define DEBOUNCE_TICKS (4) // 4 x 5 ms
 #define TICKS_PER_SEC  (200) // SysTick rate
 
@@ -40,7 +39,8 @@ static const effect_t * const effects[] =
 	&effect_lights, &effect_snow, &effect_candles, &effect_tree, &effect_comet, &effect_plasma,
 	&effect_garland, &effect_fire, &effect_fireworks
 };
-#define NUM_EFFECTS ( (int)(sizeof(effects)/sizeof(effects[0])) ) // at most 9, see show_digit()
+#define NUM_EFFECTS ( (int)(sizeof(effects)/sizeof(effects[0])) ) // at most 9, see show_digit();
+                                                                  // should be SONG_PARTS
 
 volatile uint32_t phase = 0;
 volatile uint32_t regen_leds = 0;
@@ -69,13 +69,11 @@ void show_digit(uint32_t d);
 
 
 static int cur_effect; // index in effects[]
-static int runs;       // completed runs of current effect
 static int manual;     // 1 = effect chosen with SW4/SW5, no auto switching
 
 static void select_effect(int e)
 {
 	cur_effect = (e + NUM_EFFECTS) % NUM_EFFECTS;
-	runs = 0;
 	effects[cur_effect]->start();
 	show_digit(cur_effect + 1);
 }
@@ -313,10 +311,13 @@ void main(void)
 			// what the song is doing now, for the effects
 			beat_update();
 
-			// render current effect, go to next one after REPEATS runs
+			// every part of the song has its own effect
 			// (only while no effect was chosen manually)
-			if( effects[cur_effect]->step() && !manual && ++runs >= REPEATS )
-				select_effect( cur_effect + 1 );
+			if( !manual && beat.part % NUM_EFFECTS != cur_effect )
+				select_effect( beat.part );
+
+			// render current effect
+			effects[cur_effect]->step();
 
 			int i;
 

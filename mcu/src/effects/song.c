@@ -1,123 +1,51 @@
-// "Jingle Bells" (James Pierpont, 1857, public domain) for the AY-3-8910.
+// Plays xmas_song.pt3, and tells the lights what is being played.
 //
-// A register dump would not fit into the flash, so the song is kept as notes
-// and turned into AY registers on the fly, 50 times a second:
+// The music is all in the module: "Jingle Bells" (James Pierpont, 1857, public
+// domain). To change it, open it in Vortex Tracker II.
 //
-//  channel A (left)   -- chords on beats 2 and 4 (fast arpeggio),
-//                        sleigh bells (noise) on every eighth
-//  channel B (centre) -- melody
-//  channel C (right)  -- bass on beats 1 and 3
+//  channel A (left)   -- accompaniment, sleigh bells
+//  channel B (centre) -- melody; the lights follow its notes, so an echo or a
+//                        retriggered note belongs elsewhere
+//  channel C (right)  -- bass and chords, drums
 //
-// Form: 2 bars of intro, verse (16 bars), chorus (16 bars); about 43 s.
+// A row is a sixteenth, a pattern 4 bars: 64 rows, 4 frames each. In the swing
+// part the rows are 5, 5, 3 and 3 frames long, so a beat always takes 16 frames.
 
+#include "pt3_player.h"
 #include "song.h"
 
-#define FR_EIGHTH (SONG_FR_BEAT/2) // frames per eighth note (187 quarters/min)
-#define FR_BAR    (8*FR_EIGHTH)    // 4/4
+__asm__(
+	".section .rodata.song_pt3,\"a\"\n"
+	"song_pt3: .incbin \"xmas_song.pt3\"\n"
+	".balign 4\n"
+	".previous\n"
+);
+extern const uint8_t song_pt3[];
 
-// note number = semitones from C1
-#define NOTE(oct,semi) ( 12*((oct)-1) + (semi) )
-enum
-{
-	F2  = NOTE(2,5),  G2 = NOTE(2,7), A2 = NOTE(2,9),
-	C3  = NOTE(3,0),  D3 = NOTE(3,2), B3 = NOTE(3,11),
-	C4  = NOTE(4,0),  D4 = NOTE(4,2), E4 = NOTE(4,4), F4 = NOTE(4,5),
-	Fs4 = NOTE(4,6),  G4 = NOTE(4,7), A4 = NOTE(4,9), B4 = NOTE(4,11),
-	C5  = NOTE(5,0),  D5 = NOTE(5,2), E5 = NOTE(5,4), F5 = NOTE(5,5),
-	G5  = NOTE(5,7),  A5 = NOTE(5,9),
-	REST = SONG_REST
-};
-
-// tone periods of C1..B1, times 16: round( 16 * SONG_CLOCK / (16*f) )
-static const uint16_t period16[12] =
-{
-	54227, 51184, 48311, 45599, 43040, 40624,
-	38344, 36192, 34161, 32244, 30434, 28726
-};
-
-// melody: note, length in eighths
-static const uint8_t melody[][2] =
-{
-	// intro
-	{REST,16},
-	// verse
-	{G4,2}, {E5,2}, {D5,2}, {C5,2},          // Dashing through the
-	{G4,6}, {G4,1}, {G4,1},                  // snow, in a
-	{G4,2}, {E5,2}, {D5,2}, {C5,2},          // one-horse open
-	{A4,8},                                  // sleigh,
-	{A4,2}, {F5,2}, {E5,2}, {D5,2},          // o'er the fields we
-	{B4,8},                                  // go,
-	{G5,2}, {G5,2}, {F5,2}, {D5,2},          // laughing all the
-	{E5,8},                                  // way.
-	{G4,2}, {E5,2}, {D5,2}, {C5,2},          // Bells on bobtails
-	{G4,8},                                  // ring,
-	{G4,2}, {E5,2}, {D5,2}, {C5,2},          // making spirits
-	{A4,6}, {A4,2},                          // bright, what
-	{A4,2}, {F5,2}, {E5,2}, {D5,2},          // fun it is to
-	{G5,2}, {G5,2}, {G5,3}, {G5,1},          // ride and sing a
-	{A5,2}, {G5,2}, {F5,2}, {D5,2},          // sleighing song to-
-	{C5,4}, {G5,4},                          // night. Oh!
-	// chorus
-	{E5,2}, {E5,2}, {E5,4},                  // Jingle bells,
-	{E5,2}, {E5,2}, {E5,4},                  // jingle bells,
-	{E5,2}, {G5,2}, {C5,3}, {D5,1},          // jingle all the
-	{E5,8},                                  // way.
-	{F5,2}, {F5,2}, {F5,3}, {F5,1},          // Oh what fun it
-	{F5,2}, {E5,2}, {E5,2}, {E5,1}, {E5,1},  // is to ride in a
-	{E5,2}, {D5,2}, {D5,2}, {E5,2},          // one-horse open
-	{D5,4}, {G5,4},                          // sleigh. Hey!
-	{E5,2}, {E5,2}, {E5,4},                  // Jingle bells,
-	{E5,2}, {E5,2}, {E5,4},                  // jingle bells,
-	{E5,2}, {G5,2}, {C5,3}, {D5,1},          // jingle all the
-	{E5,8},                                  // way.
-	{F5,2}, {F5,2}, {F5,3}, {F5,1},          // Oh what fun it
-	{F5,2}, {E5,2}, {E5,2}, {E5,1}, {E5,1},  // is to ride in a
-	{G5,2}, {G5,2}, {F5,2}, {D5,2},          // one-horse open
-	{C5,8},                                  // sleigh.
-};
-
-// chords
-enum { CH_C, CH_F, CH_DM, CH_G, CH_G7, CH_D7 };
-
+// where the parts of the song start
 static const struct
 {
-	uint8_t bass[2]; // for beats 1 and 3
-	uint8_t arp[3];
+	uint8_t pos; // position in the module
+	uint8_t key; // how much higher than C it is, in semitones
 }
-chords[] =
+parts[SONG_PARTS] =
 {
-	[CH_C]  = { {C3,G2}, {C4,E4, G4} },
-	[CH_F]  = { {F2,C3}, {C4,F4, A4} },
-	[CH_DM] = { {D3,A2}, {D4,F4, A4} },
-	[CH_G]  = { {G2,D3}, {B3,D4, G4} },
-	[CH_G7] = { {G2,D3}, {B3,D4, F4} },
-	[CH_D7] = { {D3,A2}, {C4,D4,Fs4} },
+	{  0, 0 }, // intro; verse
+	{  5, 0 }, // chorus
+	{ 11, 0 }, // interlude; verse with variations
+	{ 16, 0 }, // chorus in swing
+	{ 20, 0 }, // chorus in C minor, music box
+	{ 24, 0 }, // solo in C minor
+	{ 28, 0 }, // verse with a counter-melody
+	{ 32, 2 }, // bridge; chorus in D major
+	{ 37, 4 }, // chorus in E major; ending
 };
-
-// one chord per bar
-static const uint8_t harmony[] =
-{
-	CH_C, CH_G7,                                            // intro
-	CH_C, CH_C, CH_C, CH_F,  CH_DM, CH_G, CH_G7, CH_C,      // verse
-	CH_C, CH_C, CH_C, CH_F,  CH_DM, CH_G, CH_G7, CH_C,
-	CH_C, CH_C, CH_C, CH_C,  CH_F,  CH_C, CH_D7, CH_G7,     // chorus
-	CH_C, CH_C, CH_C, CH_C,  CH_F,  CH_C, CH_G7, CH_C,
-};
-#define NUM_BARS ( (int)sizeof(harmony) )
-
-static int pos;      // frame in song
-static int mel_idx;  // current note in melody[]
-static int mel_age;  // frames since it started
 
 static song_info_t info; // what the last frame plays
 
-static void set_tone(uint8_t * regs, int ch, int note)
+void song_start(void)
 {
-	int sh = 4 + note/12;
-	uint32_t p = (period16[note%12] + (1U << (sh-1))) >> sh;
-
-	regs[2*ch]   = p & 255;
-	regs[2*ch+1] = p >> 8;
+	pt3_start( song_pt3 );
 }
 
 void song_get_info(song_info_t * si)
@@ -125,76 +53,40 @@ void song_get_info(song_info_t * si)
 	*si = info;
 }
 
-void song_start(void)
-{
-	pos     = 0;
-	mel_idx = 0;
-	mel_age = 0;
-}
-
 int song_frame(uint8_t regs[14])
 {
-	int bar  = pos / FR_BAR;
-	int fr   = pos % FR_BAR;          // frame in bar
-	int beat = fr / (2*FR_EIGHTH);    // 0..3
-	int age  = fr % (2*FR_EIGHTH);    // frame in beat
-	int bell = fr % FR_EIGHTH;        // frame in eighth
+	pt3_frame( regs );
 
-	for( int i=0 ; i < 14 ; i++ )
-		regs[i] = 0;
+	int row_starts = !pt3_info.tick;
 
-	regs[7] = 0x38; // tone on, noise off in all channels
+	int part = SONG_PARTS-1;
+	while( pt3_info.pos < parts[part].pos )
+		part--;
 
-	// melody: loud attack, then sustain; a short dip before the next note
-	// separates repeated notes
-	int note = melody[mel_idx][0];
-	int len  = melody[mel_idx][1] * FR_EIGHTH;
+	info.playing = 1;
+	info.part    = part;
 
-	info.playing  = 1;
-	info.note     = note;
-	info.note_age = mel_age;
-	info.beat     = beat;
-	info.beat_age = age;
-	if( note != REST && !mel_age ) info.notes++;
-	if( !bell ) info.bells++;
+	if( row_starts && !(pt3_info.row & 3) )
+		info.beat_age = 0;
+	else
+		info.beat_age++;
+	info.beat = (pt3_info.row / 4) & 3;
 
-	if( note != REST )
+	if( row_starts && !(pt3_info.row & 1) )
+		info.bells++;
+
+	if( pt3_info.ch[1].hit )
 	{
-		int vol = 15 - mel_age/2;
-		if( vol < 12 ) vol = 12;
-		if( mel_age == len-1 ) vol = 7;
+		info.notes++;
+		info.note_age = 0;
+	}
+	else if( info.note_age < 255 )
+		info.note_age++;
 
-		set_tone( regs, 1, note );
-		regs[9] = vol;
-	}
-	if( ++mel_age >= len )
-	{
-		mel_age = 0;
-		mel_idx++;
-	}
+	if( pt3_info.ch[1].hit )
+		info.note = pt3_info.ch[1].note - parts[part].key;
+	else if( !pt3_info.ch[1].on )
+		info.note = SONG_REST;
 
-	// bass, decaying
-	set_tone( regs, 2, chords[harmony[bar]].bass[beat/2] );
-	if( !(beat & 1) )
-		regs[10] = 13 - age/3;
-
-	// channel A: 2 frames of sleigh bells, otherwise chord or silence
-	if( bell < 2 )
-	{
-		regs[6] = 1;    // highest noise
-		regs[7] = 0x31; // A: noise on, tone off
-		regs[8] = ( age < FR_EIGHTH ? 11 : 9 ) - 3*bell;
-	}
-	else if( beat & 1 )
-	{
-		set_tone( regs, 0, chords[harmony[bar]].arp[age%3] );
-		regs[8] = 12 - age/3;
-	}
-
-	if( ++pos >= NUM_BARS*FR_BAR )
-	{
-		song_start();
-		return 1;
-	}
-	return 0;
+	return row_starts && !pt3_info.pos && !pt3_info.row;
 }

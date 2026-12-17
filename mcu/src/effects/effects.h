@@ -35,7 +35,8 @@ int wrap_color(int c, int delta, int num);
 // effect interface:
 //  start() -- reset effect state (colour is kept)
 //  step()  -- called every tick (5 ms), renders rgb[];
-//             returns 1 when one run of the effect has completed
+//             returns 1 when one run of the effect has completed (just for
+//             information, effects are switched by the song)
 //  color() -- change effect colour number by delta (+1/-1)
 typedef struct
 {
