@@ -13,10 +13,48 @@ Prerequisites:
 
 Effects (number shown on the 7-segment indicator):
 
- 1 -- wave   (see wave.c,   from wave_effect):   one run = top -> bottom -> top
- 2 -- star   (see star.c,   from star_effect):   one run = 32 jumps (8 s)
- 3 -- splash (see splash.c, from splash_effect): one run = one splash
- 4 -- plasma (see plasma.c):                      one run = 10 s
+ 1 -- music lights   (see lights.c):  one run = 10 s
+ 2 -- snowfall       (see snow.c):    one run = one snowfall (12 to 14 s)
+ 3 -- candles        (see candles.c): one run = 10 s
+ 4 -- decorated tree (see tree.c):    one run = 10 s
+ 5 -- garland comet  (see comet.c):   one run = there and back (6 s)
+ 6 -- plasma         (see plasma.c):  one run = 10 s
+ 7 -- classic garland (see garland.c): one run = 4 of its 8 modes (10 s)
+ 8 -- fire           (see fire.c):    one run = 10 s
+ 9 -- fireworks      (see fireworks.c): one run = 16 bursts (10 s)
+
+The indicator has one digit, so there is no room for more than 9 effects.
+
+All effects follow the song:
+
+ 1 -- bass lights the bottom of the tree, chords the top, the melody is a row
+      that goes up and down with the pitch, sleigh bells are white sparkles
+ 2 -- flakes appear on the beat and step down with the sleigh bells; lying
+      snow glints with the bells and glows with the bass
+ 3 -- every melody note makes a pair of flames leap up, the higher the note
+      the higher the tier; the glow around the flames swells with the bass
+ 4 -- half of the baubles light up with the bass, the other half with the
+      chords; the star flashes with every melody note
+ 5 -- the comet surges on every beat, its head flashes and takes a new colour
+      with every melody note, so the tail shows the last notes
+ 6 -- the plasma flows faster and gets brighter on the beat, the melody shifts
+      its colours
+ 7 -- 4 wires of coloured bulbs, switched on every beat or every eighth note;
+      the 8 modes (chase, pairs, waves, build-up, running back, twinkle, flash,
+      glow) change every 2 bars
+ 8 -- flames leap up on the beat, higher with the bass; every melody note
+      throws up an ember, low notes on the left, high notes on the right
+ 9 -- rockets take off and burst on the bass notes, the higher the melody the
+      higher they fly; bursts crackle with the sleigh bells
+
+They get their cues (beat, bass, chords, melody, bells) from beat.c, which
+takes them from the song itself. So they work without the ESP32 as well, just
+silently.
+
+LED positions, neighbours and drawing helpers for effects are in board.c.
+
+Wave, star and splash (wave.c, star.c, splash.c) are no longer used: the files
+are kept, but not compiled.
 
 Each effect runs 2 times, then the next one starts; after the last effect
 the sequence starts again from the first.
@@ -29,11 +67,20 @@ SW2 (up) -- next colour of the current effect
 SW3 (dn) -- previous colour of the current effect
 
 Colours: 12 steps around the colour wheel (red, orange, yellow, ... rose),
-wrapping around. Wave and star start red; splash has one extra setting,
-"random colour for every splash", which is its default; plasma has one
-extra setting, "rainbow" (whole colour wheel), which is its default. Each effect keeps
-its own colour, also when switching between effects. Colour buttons do not
-change the indicator.
+wrapping around. Every effect has one extra setting, which is its default:
+
+ 1 -- melody row coloured by pitch (only the melody colour can be changed)
+ 2 -- white snow
+ 3 -- warm candle light
+ 4 -- baubles of different colours (only their colour can be changed)
+ 5 -- coloured by melody note
+ 6 -- rainbow (whole colour wheel)
+ 7 -- red, yellow, green and blue bulbs
+ 8 -- natural fire (the others are "cold" fire of one colour)
+ 9 -- random colour for every burst
+
+Each effect keeps its own colour, also when switching between effects. Colour
+buttons do not change the indicator.
 
 
 Music: "Jingle Bells" (James Pierpont, 1857, public domain), starts 1 s after

@@ -2,6 +2,7 @@
 #include "hw/stm32f0xx.h"
 #include "effects.h"
 #include "music.h"
+#include "beat.h"
 #include "song.h"
 
 // WS2812 output:
@@ -34,8 +35,12 @@
 #define DEBOUNCE_TICKS (4) // 4 x 5 ms
 #define TICKS_PER_SEC  (200) // SysTick rate
 
-static const effect_t * const effects[] = { &effect_wave, &effect_star, &effect_splash, &effect_plasma };
-#define NUM_EFFECTS ( (int)(sizeof(effects)/sizeof(effects[0])) )
+static const effect_t * const effects[] =
+{
+	&effect_lights, &effect_snow, &effect_candles, &effect_tree, &effect_comet, &effect_plasma,
+	&effect_garland, &effect_fire, &effect_fireworks
+};
+#define NUM_EFFECTS ( (int)(sizeof(effects)/sizeof(effects[0])) ) // at most 9, see show_digit()
 
 volatile uint32_t phase = 0;
 volatile uint32_t regen_leds = 0;
@@ -304,6 +309,9 @@ void main(void)
 			// colour buttons: change colour of current effect
 			if( cev )
 				effects[cur_effect]->color( cev );
+
+			// what the song is doing now, for the effects
+			beat_update();
 
 			// render current effect, go to next one after REPEATS runs
 			// (only while no effect was chosen manually)

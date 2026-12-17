@@ -38,7 +38,7 @@ all: rom.bin
 #all: rom.bin ram.bin
 
 ### Source files
-targets = startup main wave star splash plasma song music ay_link ay_proto
+targets = startup main board beat lights tree candles snow comet plasma garland fire fireworks song music ay_link ay_proto
 
 # include dependencies for each target
 include $(targets:%=%.d)

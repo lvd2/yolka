@@ -97,3 +97,11 @@ void music_tick(void)
 		DMA1_Channel2->CCR   = DMA_CCR_MINC | DMA_CCR_DIR | DMA_CCR_EN; // 8 bit, low priority
 	}
 }
+
+void music_get_info(song_info_t * si)
+{
+	// music_tick() runs in an interrupt
+	__disable_irq();
+	song_get_info( si );
+	__enable_irq();
+}

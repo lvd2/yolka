@@ -6,14 +6,23 @@
 // position on the colour wheel (default, "rainbow", hues also drift slowly)
 // or the brightness of one fixed colour.
 //
+// Music: the plasma flows faster and gets brighter on the beat, more so with
+// the bass than with the chords. In rainbow mode the melody shifts the colours:
+// the higher the note, the further.
+//
 // All 64 LEDs are lit at once, so brightness is capped at MAX_VAL.
 //
 // One run: RUN_TICKS ticks (10 s).
 
-#include "effects.h"
+#include "board.h"
+#include "beat.h"
 
 #define RUN_TICKS (2000) // ticks (5 ms each) per run
-#define MAX_VAL   (64)   // brightness cap of a colour component (of 255)
+#define MAX_VAL   (84)   // brightness cap of a colour component (of 255)
+#define MIN_VAL   (40)   // the same between the beats
+
+#define NOTE_HUE  (40)   // hue shift per semitone of the melody
+#define NOTE_SLEW (6)    // the shift changes by this much per tick
 
 // wave numbers: phase units (256 = one period) per half LED pitch
 #define K_X   (16) // horizontal wave, period = board width
@@ -21,32 +30,13 @@
 #define K_XY  (8)  // diagonal wave
 #define K_ROT (14) // rotating wave
 
-// speeds: 1/256 phase units per tick
+// average speeds: 1/256 phase units per tick
 #define V_X   (128)
 #define V_Y   (93)
 #define V_XY  (-75)
 #define V_ROT (110)
 #define V_ANG (13)  // rotation of the rotating wave (one turn in ~25 s)
 #define V_HUE (1)   // hue drift in rainbow mode, HUE_MAX units per tick
-
-// LED positions from PCB coordinates (set_coords.py), by LEDn-1:
-// px -- x in half LED pitch, -8..8, left to right
-// py -- row, 2 (LED63, top) .. 16 (bottom), rows are 0.866 pitch apart
-static const int8_t px[NUM_LED] =
-{
-	  0,  -2,  -4,  -6,  -8,  -7,  -6,  -5,  -3,  -4,  -5,  -4,  -5,  -4,  -3,  -2,
-	 -1,   0,  -1,  -2,  -3,  -1,   0,   1,   2,   1,   3,   2,   0,  -2,  -3,  -1,
-	 -2,  -1,   0,   1,   3,   2,   1,   2,   3,   4,   6,   8,   7,   5,   4,   6,
-	  5,   4,   5,   4,   3,   2,   1,   2,   1,   0,  -2,  -1,   0,  -1,   0,   1,
-};
-
-static const int8_t py[NUM_LED] =
-{
-	 16,  16,  16,  16,  16,  15,  14,  15,  15,  14,  13,  12,  11,  10,   9,   8,
-	  7,   8,   9,  10,  11,  11,  10,   9,  10,  11,  11,  12,  12,  12,  13,  13,
-	 14,  15,  14,  13,  13,  14,  15,  16,  15,  16,  16,  16,  15,  15,  14,  14,
-	 13,  12,  11,  10,   9,   8,   7,   6,   5,   6,   6,   5,   4,   3,   2,   3,
-};
 
 // round( 127*sin(2*pi*i/256) )
 static const int8_t sin_tab[256] =
@@ -82,6 +72,7 @@ static int cos8(uint32_t ph)
 
 static uint32_t t_x, t_y, t_xy, t_rot, ang; // wave phases, 8.8 fixed point
 static uint32_t hue_off;                     // rainbow hue drift
+static uint32_t hue_note;                    // hue shift by the melody
 static int ticks;                            // ticks in current run
 
 // colour number: 0..NUM_HUES-1 fixed colour, COL_RAINBOW whole colour wheel
@@ -104,13 +95,22 @@ static int step(void)
 		done  = 1;
 	}
 
-	t_x   += (uint32_t)V_X;
-	t_y   += (uint32_t)V_Y;
-	t_xy  += (uint32_t)V_XY;
-	t_rot += (uint32_t)V_ROT;
+	// 1/2 of the speed between the beats, 3/2 on the beat
+	int push = 128 + beat.pulse;
+	t_x   += (uint32_t)(V_X   * push / 256);
+	t_y   += (uint32_t)(V_Y   * push / 256);
+	t_xy  += (uint32_t)(V_XY  * push / 256);
+	t_rot += (uint32_t)(V_ROT * push / 256);
 	ang   += (uint32_t)V_ANG;
 	hue_off += V_HUE;
 	if( hue_off >= HUE_MAX ) hue_off -= HUE_MAX;
+
+	uint32_t shift = beat.pitch * NOTE_HUE;
+	if( hue_note + NOTE_SLEW <= shift )      hue_note += NOTE_SLEW;
+	else if( hue_note >= shift + NOTE_SLEW ) hue_note -= NOTE_SLEW;
+
+	int lift = beat.bass > beat.chord/2 ? beat.bass : beat.chord/2;
+	int val  = MIN_VAL + ( lift * (MAX_VAL+1-MIN_VAL) >> 8 );
 
 	int ca = cos8( ang );
 	int sa = sin8( ang );
@@ -122,8 +122,8 @@ static int step(void)
 	for( int i=0 ; i < NUM_LED ; i++ )
 	{
 		// position in 1/4 half LED pitch, true aspect (row = 1.75 half pitch)
-		int x = px[i] * 4;
-		int y = py[i] * 7;
+		int x = led_px[i] * 4;
+		int y = led_py[i] * 7;
 
 		// position along the rotating wave direction, same units
 		int u = (x*ca + y*sa) >> 7;
@@ -140,17 +140,16 @@ static int step(void)
 		if( col == COL_RAINBOW )
 		{
 			// value -> almost one turn of the colour wheel
-			uint32_t h = hue_off + v*6;
-			if( h >= HUE_MAX ) h -= HUE_MAX;
+			uint32_t h = (hue_off + hue_note + v*6) % HUE_MAX;
 			wheel_color( h, &r, &g, &b );
-			r = (r * MAX_VAL) >> 8;
-			g = (g * MAX_VAL) >> 8;
-			b = (b * MAX_VAL) >> 8;
+			r = (r * val) >> 8;
+			g = (g * val) >> 8;
+			b = (b * val) >> 8;
 		}
 		else
 		{
 			// value -> brightness, squared for deeper troughs
-			uint32_t br = (v * v * MAX_VAL) >> 16;
+			uint32_t br = (v * v * val) >> 16;
 			r = (cr * br) >> 8;
 			g = (cg * br) >> 8;
 			b = (cb * br) >> 8;

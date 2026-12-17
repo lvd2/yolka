@@ -44,9 +44,14 @@ typedef struct
 	void (*color)(int delta);
 } effect_t;
 
-extern const effect_t effect_wave;
-extern const effect_t effect_star;
-extern const effect_t effect_splash;
+extern const effect_t effect_lights;
+extern const effect_t effect_tree;
+extern const effect_t effect_candles;
+extern const effect_t effect_snow;
+extern const effect_t effect_comet;
 extern const effect_t effect_plasma;
+extern const effect_t effect_garland;
+extern const effect_t effect_fire;
+extern const effect_t effect_fireworks;
 
 #endif

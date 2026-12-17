@@ -12,8 +12,8 @@
 
 #include "song.h"
 
-#define FR_EIGHTH (8)            // frames per eighth note (187 quarters/min)
-#define FR_BAR    (8*FR_EIGHTH)  // 4/4
+#define FR_EIGHTH (SONG_FR_BEAT/2) // frames per eighth note (187 quarters/min)
+#define FR_BAR    (8*FR_EIGHTH)    // 4/4
 
 // note number = semitones from C1
 #define NOTE(oct,semi) ( 12*((oct)-1) + (semi) )
@@ -25,7 +25,7 @@ enum
 	Fs4 = NOTE(4,6),  G4 = NOTE(4,7), A4 = NOTE(4,9), B4 = NOTE(4,11),
 	C5  = NOTE(5,0),  D5 = NOTE(5,2), E5 = NOTE(5,4), F5 = NOTE(5,5),
 	G5  = NOTE(5,7),  A5 = NOTE(5,9),
-	REST = 255
+	REST = SONG_REST
 };
 
 // tone periods of C1..B1, times 16: round( 16 * SONG_CLOCK / (16*f) )
@@ -109,6 +109,8 @@ static int pos;      // frame in song
 static int mel_idx;  // current note in melody[]
 static int mel_age;  // frames since it started
 
+static song_info_t info; // what the last frame plays
+
 static void set_tone(uint8_t * regs, int ch, int note)
 {
 	int sh = 4 + note/12;
@@ -116,6 +118,11 @@ static void set_tone(uint8_t * regs, int ch, int note)
 
 	regs[2*ch]   = p & 255;
 	regs[2*ch+1] = p >> 8;
+}
+
+void song_get_info(song_info_t * si)
+{
+	*si = info;
 }
 
 void song_start(void)
@@ -142,6 +149,15 @@ int song_frame(uint8_t regs[14])
 	// separates repeated notes
 	int note = melody[mel_idx][0];
 	int len  = melody[mel_idx][1] * FR_EIGHTH;
+
+	info.playing  = 1;
+	info.note     = note;
+	info.note_age = mel_age;
+	info.beat     = beat;
+	info.beat_age = age;
+	if( note != REST && !mel_age ) info.notes++;
+	if( !bell ) info.bells++;
+
 	if( note != REST )
 	{
 		int vol = 15 - mel_age/2;
