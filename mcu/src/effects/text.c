@@ -28,7 +28,7 @@ static const char * const texts[NUM_TEXTS] =
 #define MOVE_TICKS (6)   // ticks per LED of sliding
 #define ADVANCE    (9)   // LEDs between letters: only one is seen at rest
 
-#define TEXT_VAL   (170) // brightest colour component
+#define TEXT_VAL   (LED_MAX) // brightest colour component
 
 // Rows of the font are the bottom rows of the tree. Every row of LEDs is shifted
 // by half an LED to the one above, and a column of the font goes down along this

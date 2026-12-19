@@ -26,10 +26,10 @@
 #define TAIL         (3)   // rocket tail, LEDs
 #define CRACKLE_DECAY (9)  // levels per tick
 
-#define NIGHT        (2)   // blue background
+#define NIGHT        LED_VAL(2)  // blue background
 
-static const rgb_t col_rocket  = { 255, 150, 50 };
-static const rgb_t col_crackle = { 200, 200, 200 };
+static const rgb_t col_rocket  = { LED_MAX, LED_VAL(150), LED_VAL(50) };
+static const rgb_t col_crackle = { LED_VAL(200), LED_VAL(200), LED_VAL(200) };
 
 static uint8_t path[NUM_ROWS]; // LEDs of the rocket's way, from the top down
 static int path_len;           // 0 = no rocket in the air
@@ -96,7 +96,7 @@ static void explode(int led)
 {
 	burst[next_burst].led = led;
 	burst[next_burst].age = 0;
-	burst[next_burst].c   = hue_rgb( rnd() % HUE_MAX, 255 );
+	burst[next_burst].c   = hue_rgb( rnd() % HUE_MAX, LED_MAX );
 	next_burst = (next_burst+1) % NUM_BURSTS;
 }
 

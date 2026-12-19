@@ -18,8 +18,9 @@
 #define MODE_BARS  (2)   // bars per mode
 #define RUN_MODES  (4)   // modes per run
 
-#define BULB_VAL   (130) // brightest colour component; all may be lit at once
-#define GREEN      (3)   // the tree itself
+#define BULB_VAL   (LED_MAX) // brightest colour component
+#define GREEN      LED_VAL(6) // the tree itself, seen where the bulbs are out
+#define LIT_LEVEL  (54)  // a bulb outshines the green from this level on
 
 #define HEAT_UP    (40)  // levels per tick (5 ms)
 #define COOL_DOWN  (9)
@@ -40,9 +41,9 @@ enum
 static const rgb_t wire_col[NUM_WIRES] =
 {
 	{ BULB_VAL,   0,   0 }, // red
-	{ BULB_VAL,  70,   0 }, // yellow
+	{ BULB_VAL, LED_VAL(137), 0 }, // yellow
 	{   0, BULB_VAL,   0 }, // green
-	{   0,  15, BULB_VAL }, // blue
+	{   0, LED_VAL(29), BULB_VAL }, // blue
 };
 
 static uint8_t level[NUM_WIRES];
@@ -122,6 +123,8 @@ static int step(void)
 	for( int led=1 ; led <= NUM_LED ; led++ )
 	{
 		int w = led % NUM_WIRES;
+		if( level[w] >= LIT_LEVEL )
+			set_led( led, 0, 0, 0 ); // green would turn red bulbs orange
 		light_led( led, wire_col[w], level[w] );
 	}
 

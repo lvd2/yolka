@@ -122,9 +122,9 @@ static void move_ember(int i)
 static rgb_t fire_color(int h)
 {
 	rgb_t c;
-	c.r = 200;
-	c.g = h < 90  ? 0 : (h - 90)  * 100 / 165; // red -> yellow
-	c.b = h < 215 ? 0 : (h - 215) / 2;         // -> white
+	c.r = LED_MAX;
+	c.g = h < 90  ? 0 : LED_VAL( (h - 90) * 128 / 165 ); // red -> yellow
+	c.b = h < 215 ? 0 : LED_VAL( (h - 215) * 2 / 3 );    // -> white
 	return c;
 }
 
@@ -149,7 +149,7 @@ static int step(void)
 	if( beat.new_note )
 		throw_ember( beat.pitch );
 
-	static const rgb_t spark = { 255, 150, 40 };
+	static const rgb_t spark = { LED_MAX, LED_VAL(150), LED_VAL(40) };
 
 	fill_color( 0, 0, 0 );
 

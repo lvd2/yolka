@@ -154,7 +154,7 @@ static int step(void)
 
 	fill_base();
 
-	const uint8_t cr = 255, cg = 0, cb = 0; // red
+	const uint8_t cr = LED_MAX, cg = 0, cb = 0; // red
 
 	// diagonal neighbours dimmer, then centres in effect colour on top
 	for( s=0 ; s < NUM_STARS ; s++ )

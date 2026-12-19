@@ -23,13 +23,14 @@ extern const int8_t led_py[NUM_LED];
 enum { DIR_L, DIR_R, DIR_UL, DIR_UR, DIR_DL, DIR_DR, NUM_DIRS };
 extern const uint8_t led_nb[NUM_LED][NUM_DIRS]; // by LEDn-1
 
-typedef struct { uint8_t r, g, b; } rgb_t;
+typedef struct { uint8_t r, g, b; } rgb_t; // 0..LED_MAX each
 
 // all LEDs the same colour
 void fill_color(uint8_t r, uint8_t g, uint8_t b);
 
 // add light of colour c on top of what the LED already shows; level is the
-// perceived brightness (gamma corrected), 255 = exactly c
+// perceived brightness (gamma corrected), 255 = exactly c; the sum is limited to
+// LED_MAX
 void light_led(int led, rgb_t c, uint8_t level);
 
 // triangle wave: 0..255..0 over 512 units of phase
