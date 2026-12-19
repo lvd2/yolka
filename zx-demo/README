@@ -1,0 +1,49 @@
+Yolka for the ZX Spectrum: simulation of the LED tree.
+
+yolka.tap -- load it with LOAD "" (or Tape Loader on a 128K). Music needs the
+AY chip of a 128K; a 48K shows the same lights in silence.
+
+It is the same show as on the device (see ../mcu/src/effects/README):
+DIHALT2027, effects 1 to 9 with the song, С НОВЫМ ГОДОМ!!!, then it goes dark.
+Any key starts it again.
+
+Keys are the buttons of the board, they light up when pressed:
+
+ 5 or O -- previous effect     7 or Q -- volume up
+ 8 or P -- next effect         6 or A -- volume down
+
+As on the device, a chosen effect stays until the end: no automatic switching.
+
+
+How it works:
+
+Every LED is a character cell with a round dot of ink on black paper, the address of
+its attribute is 0x5800 + 32*led_py + 16 + led_px.
+
+The dots are dithered: there are 4 densities of them, which makes 8 levels of
+brightness for every colour together with BRIGHT. The look of a LED is one byte, an
+attribute with the density in place of the paper. The pixels of a dot are redrawn only
+when its density changes. Colours by level are in src/ramps.asm.
+
+Effects are computed 50 times a second, all in one frame.
+
+The font of the text is the same as on the device. Its italics lean more here, as rows
+of LEDs are closer to each other.
+
+When the volume is lowered, notes made with the envelope generator are played as
+plain tones, as the chip can't play an envelope any quieter.
+
+
+Files:
+
+ src/main.asm       -- main loop, keys, indicator, tape
+ src/pt3_player.asm -- ProTracker 3 player
+ src/music.asm      -- cues for the lights, volume, output to the AY chip
+ src/fx_*.asm       -- effects
+ src/tables.inc     -- LED positions, the font, the texts and the notes, same as in
+                       the firmware: when they change there, change them here too
+ src/yolka.scr      -- picture of the board, also the loading screen
+
+The song is ../mcu/src/effects/xmas_song.pt3.
+
+To build: make (needs sjasmplus).

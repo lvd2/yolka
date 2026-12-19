@@ -1,0 +1,13 @@
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+dependencies.lock
+*.o
+components/ay_proto/test/test_ay_proto
+test_host/render_test
+test_host/*.wav
+__pycache__/
+engine_test
+render_test_double
+device_sim

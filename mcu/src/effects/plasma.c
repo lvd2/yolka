@@ -1,0 +1,138 @@
+// Plasma effect: smoothly flowing colour field over the whole board.
+//
+// Every LED gets a value that is the sum of 4 sine waves over its PCB
+// position: a horizontal, a vertical, a diagonal and a slowly rotating one,
+// each drifting with its own speed. The value picks the position on the colour
+// wheel, hues also drift slowly.
+//
+// Music: the plasma flows faster and gets brighter on the beat, more so with
+// the bass than with the chords. The melody shifts the colours: the higher the
+// note, the further.
+//
+// All 64 LEDs are lit at once, so brightness is capped at MAX_VAL.
+//
+// One run: RUN_TICKS ticks (10 s).
+
+#include "board.h"
+#include "beat.h"
+
+#define RUN_TICKS (2000) // ticks (5 ms each) per run
+#define MAX_VAL   (84)   // brightness cap of a colour component (of 255)
+#define MIN_VAL   (40)   // the same between the beats
+
+#define NOTE_HUE  (40)   // hue shift per semitone of the melody
+#define NOTE_SLEW (6)    // the shift changes by this much per tick
+
+// wave numbers: phase units (256 = one period) per half LED pitch
+#define K_X   (16) // horizontal wave, period = board width
+#define K_Y   (10) // vertical wave
+#define K_XY  (8)  // diagonal wave
+#define K_ROT (14) // rotating wave
+
+// average speeds: 1/256 phase units per tick
+#define V_X   (128)
+#define V_Y   (93)
+#define V_XY  (-75)
+#define V_ROT (110)
+#define V_ANG (13)  // rotation of the rotating wave (one turn in ~25 s)
+#define V_HUE (1)   // hue drift, HUE_MAX units per tick
+
+// round( 127*sin(2*pi*i/256) )
+static const int8_t sin_tab[256] =
+{
+	   0,    3,    6,    9,   12,   16,   19,   22,   25,   28,   31,   34,   37,   40,   43,   46,
+	  49,   51,   54,   57,   60,   63,   65,   68,   71,   73,   76,   78,   81,   83,   85,   88,
+	  90,   92,   94,   96,   98,  100,  102,  104,  106,  107,  109,  111,  112,  113,  115,  116,
+	 117,  118,  120,  121,  122,  122,  123,  124,  125,  125,  126,  126,  126,  127,  127,  127,
+	 127,  127,  127,  127,  126,  126,  126,  125,  125,  124,  123,  122,  122,  121,  120,  118,
+	 117,  116,  115,  113,  112,  111,  109,  107,  106,  104,  102,  100,   98,   96,   94,   92,
+	  90,   88,   85,   83,   81,   78,   76,   73,   71,   68,   65,   63,   60,   57,   54,   51,
+	  49,   46,   43,   40,   37,   34,   31,   28,   25,   22,   19,   16,   12,    9,    6,    3,
+	   0,   -3,   -6,   -9,  -12,  -16,  -19,  -22,  -25,  -28,  -31,  -34,  -37,  -40,  -43,  -46,
+	 -49,  -51,  -54,  -57,  -60,  -63,  -65,  -68,  -71,  -73,  -76,  -78,  -81,  -83,  -85,  -88,
+	 -90,  -92,  -94,  -96,  -98, -100, -102, -104, -106, -107, -109, -111, -112, -113, -115, -116,
+	-117, -118, -120, -121, -122, -122, -123, -124, -125, -125, -126, -126, -126, -127, -127, -127,
+	-127, -127, -127, -127, -126, -126, -126, -125, -125, -124, -123, -122, -122, -121, -120, -118,
+	-117, -116, -115, -113, -112, -111, -109, -107, -106, -104, -102, -100,  -98,  -96,  -94,  -92,
+	 -90,  -88,  -85,  -83,  -81,  -78,  -76,  -73,  -71,  -68,  -65,  -63,  -60,  -57,  -54,  -51,
+	 -49,  -46,  -43,  -40,  -37,  -34,  -31,  -28,  -25,  -22,  -19,  -16,  -12,   -9,   -6,   -3,
+};
+
+// phase in 1/256 phase units (8.8 fixed point) -> -127..127
+static int sin8(uint32_t ph)
+{
+	return sin_tab[ (ph >> 8) & 255 ];
+}
+
+static int cos8(uint32_t ph)
+{
+	return sin8( ph + (64 << 8) );
+}
+
+static uint32_t t_x, t_y, t_xy, t_rot, ang; // wave phases, 8.8 fixed point
+static uint32_t hue_off;                     // hue drift
+static uint32_t hue_note;                    // hue shift by the melody
+static int ticks;                            // ticks in current run
+
+static void start(void)
+{
+	ticks = 0;
+}
+
+static int step(void)
+{
+	int done = 0;
+
+	if( ++ticks >= RUN_TICKS )
+	{
+		ticks = 0;
+		done  = 1;
+	}
+
+	// 1/2 of the speed between the beats, 3/2 on the beat
+	int push = 128 + beat.pulse;
+	t_x   += (uint32_t)(V_X   * push / 256);
+	t_y   += (uint32_t)(V_Y   * push / 256);
+	t_xy  += (uint32_t)(V_XY  * push / 256);
+	t_rot += (uint32_t)(V_ROT * push / 256);
+	ang   += (uint32_t)V_ANG;
+	hue_off += V_HUE;
+	if( hue_off >= HUE_MAX ) hue_off -= HUE_MAX;
+
+	uint32_t shift = beat.pitch * NOTE_HUE;
+	if( hue_note + NOTE_SLEW <= shift )      hue_note += NOTE_SLEW;
+	else if( hue_note >= shift + NOTE_SLEW ) hue_note -= NOTE_SLEW;
+
+	int lift = beat.bass > beat.chord/2 ? beat.bass : beat.chord/2;
+	int val  = MIN_VAL + ( lift * (MAX_VAL+1-MIN_VAL) >> 8 );
+
+	int ca = cos8( ang );
+	int sa = sin8( ang );
+
+	for( int i=0 ; i < NUM_LED ; i++ )
+	{
+		// position in 1/4 half LED pitch, true aspect (row = 1.75 half pitch)
+		int x = led_px[i] * 4;
+		int y = led_py[i] * 7;
+
+		// position along the rotating wave direction, same units
+		int u = (x*ca + y*sa) >> 7;
+
+		// phase units per 1/4 half pitch in 8.8 = K * 256/4
+		int s = sin8( (uint32_t)(x * K_X * 64)       + t_x   )
+		      + sin8( (uint32_t)(y * K_Y * 64)       + t_y   )
+		      + sin8( (uint32_t)((x+y) * K_XY * 64)  + t_xy  )
+		      + sin8( (uint32_t)(u * K_ROT * 64)     + t_rot );
+
+		uint32_t v = (uint32_t)(s + 4*127) >> 2; // 0..254
+
+		// value -> almost one turn of the colour wheel
+		uint8_t r, g, b;
+		wheel_color( (hue_off + hue_note + v*6) % HUE_MAX, &r, &g, &b );
+		set_led( i+1, (r * val) >> 8, (g * val) >> 8, (b * val) >> 8 );
+	}
+
+	return done;
+}
+
+const effect_t effect_plasma = { start, step };

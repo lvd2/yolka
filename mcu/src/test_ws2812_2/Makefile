@@ -81,5 +81,5 @@ clean:
 #	printf "reset halt\nload_image ram.elf\nreset\nexit\n" | nc localhost 4444
 
 flash: all
-	printf "reset halt\nflash write_image erase rom.elf\nreset\n" | nc -N localhost 4444
+	printf "reset halt\nflash write_image erase $(CURDIR)/rom.elf\nreset\n" | nc -N localhost 4444
 
