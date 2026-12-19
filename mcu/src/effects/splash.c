@@ -40,6 +40,9 @@ static uint8_t cr, cg, cb; // colour of current splash
 static void new_color(void)
 {
 	wheel_color( rnd() % HUE_MAX, &cr, &cg, &cb );
+	cr = (cr * (LED_MAX+1)) >> 8;
+	cg = (cg * (LED_MAX+1)) >> 8;
+	cb = (cb * (LED_MAX+1)) >> 8;
 }
 
 static void start(void)

@@ -4,6 +4,15 @@
 #include <stdint.h>
 
 #define NUM_LED  (64)
+
+// Colour components as sent to the LEDs: LED_MAX is the brightest an effect may
+// use, 1 the dimmest, 0 is off. To change the brightness of everything, change
+// LED_MAX only (up to 255).
+#define LED_MAX  (128)
+
+// colour component v given as 0..255 -> 0..LED_MAX; rounded up, so only 0 is off
+#define LED_VAL(v) ( ((v)*LED_MAX + 254) / 255 )
+
 #define BASE_VAL (1)  // brightness of idle LEDs
 
 // LED colours, GRB order, 3 bytes per LED in chain order
@@ -15,11 +24,12 @@ uint32_t rnd(void);
 // all LEDs white at BASE_VAL
 void fill_base(void);
 
-// set LED by reference designator (LEDn, 1..NUM_LED)
+// set LED by reference designator (LEDn, 1..NUM_LED); r,g,b are 0..LED_MAX
 void set_led(int led, uint8_t r, uint8_t g, uint8_t b);
 
 // colour wheel: hue h (0..HUE_MAX-1) -> fully saturated r,g,b (max component
-// 255); 0 = red, then orange, yellow, ... magenta, rose
+// 255, to be scaled down to LED_MAX); 0 = red, then orange, yellow, ... magenta,
+// rose
 #define HUE_MAX (6*256)
 void wheel_color(uint32_t h, uint8_t * r, uint8_t * g, uint8_t * b);
 

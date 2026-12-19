@@ -67,7 +67,7 @@ static int step(void)
 
 	fill_base();
 
-	const uint8_t cr = 255, cg = 0, cb = 0; // red
+	const uint8_t cr = LED_MAX, cg = 0, cb = 0; // red
 
 	// current row in red, neighbour rows (up to SPREAD away) dimmer
 	for( int r = row-SPREAD ; r <= row+SPREAD ; r++ )

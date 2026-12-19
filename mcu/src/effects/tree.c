@@ -16,23 +16,23 @@
 
 #define RUN_TICKS  (2000) // ticks (5 ms each) per run
 
-#define GREEN      (14)   // the tree itself
-#define GREEN_VAR  (5)    // LEDs differ by up to this much
+#define GREEN      LED_VAL(24) // the tree itself
+#define GREEN_VAR  LED_VAL(9)  // LEDs differ by up to this much
 
-#define BAUBLE_VAL (150)  // brightest colour component of a bauble
+#define BAUBLE_VAL (LED_MAX) // brightest colour component of a bauble
 #define BAUBLE_MIN (70)   // own glow of a bauble, lowest
 #define BAUBLE_MAX (170)  //     and highest level; up to 255 with the music
 
-static const rgb_t col_star  = { 255, 130,  10 };
-static const rgb_t col_flash = { 255, 255, 200 };
+static const rgb_t col_star  = { LED_MAX, LED_VAL(130), LED_VAL(10) };
+static const rgb_t col_flash = { LED_MAX, LED_MAX, LED_VAL(200) };
 
 // bauble colours
 static const rgb_t palette[] =
 {
 	{ BAUBLE_VAL,   0,   0 }, // red
-	{ BAUBLE_VAL,  75,   0 }, // gold
-	{   0,  30, BAUBLE_VAL }, // blue
-	{ BAUBLE_VAL,   0,  90 }, // pink
+	{ BAUBLE_VAL, LED_VAL(128), 0 }, // gold
+	{   0, LED_VAL(51), BAUBLE_VAL }, // blue
+	{ BAUBLE_VAL,   0, LED_VAL(153) }, // pink
 };
 #define NUM_PALETTE ( (int)(sizeof(palette)/sizeof(palette[0])) )
 

@@ -17,8 +17,8 @@
 #include "beat.h"
 
 #define RUN_TICKS (2000) // ticks (5 ms each) per run
-#define MAX_VAL   (84)   // brightness cap of a colour component (of 255)
-#define MIN_VAL   (40)   // the same between the beats
+#define MAX_VAL   (LED_MAX*2/3) // brightness cap of a colour component
+#define MIN_VAL   (LED_MAX/3)   // the same between the beats
 
 #define NOTE_HUE  (40)   // hue shift per semitone of the melody
 #define NOTE_SLEW (6)    // the shift changes by this much per tick
@@ -129,7 +129,7 @@ static int step(void)
 		// value -> almost one turn of the colour wheel
 		uint8_t r, g, b;
 		wheel_color( (hue_off + hue_note + v*6) % HUE_MAX, &r, &g, &b );
-		set_led( i+1, (r * val) >> 8, (g * val) >> 8, (b * val) >> 8 );
+		set_led( i+1, (r * (val+1)) >> 8, (g * (val+1)) >> 8, (b * (val+1)) >> 8 );
 	}
 
 	return done;

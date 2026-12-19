@@ -123,7 +123,7 @@ int tri(uint32_t ph)
 static uint8_t add_sat(uint32_t a, uint32_t b)
 {
 	a += b;
-	return a > 255 ? 255 : a;
+	return a > LED_MAX ? LED_MAX : a;
 }
 
 void light_led(int led, rgb_t c, uint8_t level)
@@ -133,9 +133,10 @@ void light_led(int led, rgb_t c, uint8_t level)
 	uint32_t k = gamma_tab[level];
 	k += k >> 7; // 0..256
 
-	p[0] = add_sat( p[0], (c.g * k) >> 8 );
-	p[1] = add_sat( p[1], (c.r * k) >> 8 );
-	p[2] = add_sat( p[2], (c.b * k) >> 8 );
+	// rounded to nearest, this matters when LED_MAX is low
+	p[0] = add_sat( p[0], (c.g * k + 128) >> 8 );
+	p[1] = add_sat( p[1], (c.r * k + 128) >> 8 );
+	p[2] = add_sat( p[2], (c.b * k + 128) >> 8 );
 }
 
 rgb_t hue_rgb(uint32_t h, uint8_t max)

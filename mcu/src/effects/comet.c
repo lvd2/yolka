@@ -17,7 +17,7 @@
 #define SPEED_MIN (14)
 #define SPEED_VAR (34)  // added right on the beat, then less and less
 #define TAIL      (14)  // tail length, LEDs
-#define COMET_VAL (255) // brightest colour component
+#define COMET_VAL (LED_MAX) // brightest colour component
 
 #define HEAD_LEN  (2)   // LEDs of the head that flash white
 
@@ -46,7 +46,7 @@ static int step(void)
 		done = !dir;
 	}
 
-	static const rgb_t white = { 150, 150, 150 };
+	static const rgb_t white = { LED_VAL(150), LED_VAL(150), LED_VAL(150) };
 
 	fill_base();
 

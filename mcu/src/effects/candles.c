@@ -14,9 +14,9 @@
 #include "beat.h"
 
 #define RUN_TICKS (2000) // ticks (5 ms each) per run
-#define GREEN     (5)    // the tree itself
+#define GREEN     LED_VAL(6) // the tree itself
 
-#define FLAME_VAL (220)  // brightest colour component of a flame
+#define FLAME_VAL (LED_MAX) // brightest colour component of a flame
 #define LEVEL_MIN (130)  // usual flame levels
 #define LEVEL_MAX (200)
 #define LEVEL_LOW (90)  // ducked flame
@@ -98,9 +98,10 @@ static int step(void)
 
 		rgb_t c;
 		c.r = FLAME_VAL;
-		c.g = 25 + (level >> 2); // orange, redder when weak
-		c.b = 6;
+		c.g = LED_VAL( 29 + level*29/100 ); // orange, redder when weak
+		c.b = LED_VAL( 7 );
 
+		set_led( led, 0, 0, 0 ); // green would spoil the colour of a weak flame
 		light_led( led, c, level );
 		for( int d=0 ; d < NUM_DIRS ; d++ )
 			if( led_nb[led-1][d] )

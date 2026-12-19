@@ -21,8 +21,8 @@
 #define HOLD_TICKS (200) // ticks before the snow starts melting
 #define MELT_TICKS (12)  // ticks between spots starting to melt
 
-#define SKY_BLUE   (4)   // background
-#define SNOW_VAL   (170) // brightest colour component of a flake
+#define SKY_BLUE   LED_VAL(6)  // background
+#define SNOW_VAL   (LED_MAX) // brightest colour component of a flake
 #define SNOW_LEVEL (150) // level of lying snow; 255 = flying flake
 
 #define GLINT_DECAY (7)  // levels per tick

@@ -31,9 +31,9 @@
 #define SPARK_DECAY (6)
 #define SPARKS      (2)   // sparkles per bell stroke, twice as many on the beat
 
-static const rgb_t col_bass  = { 70,  0,  0 };
-static const rgb_t col_chord = {  0, 60,  0 };
-static const rgb_t col_spark = { 120, 120, 120 };
+static const rgb_t col_bass  = { LED_VAL(112), 0, 0 };
+static const rgb_t col_chord = { 0, LED_VAL(96), 0 };
+static const rgb_t col_spark = { LED_VAL(191), LED_VAL(191), LED_VAL(191) };
 
 static uint8_t mel[NUM_ROWS];  // melody level of every row
 static uint8_t spark[NUM_LED]; // sparkle level of every LED
@@ -93,7 +93,7 @@ static int step(void)
 			light_led( led, col_bass, beat.bass );
 
 		if( mel[row] )
-			light_led( led, hue_rgb( PITCH_HUE( NUM_ROWS-1-row ), 160 ), mel[row] );
+			light_led( led, hue_rgb( PITCH_HUE( NUM_ROWS-1-row ), LED_MAX ), mel[row] );
 
 		light_led( led, col_spark, spark[led-1] );
 	}
