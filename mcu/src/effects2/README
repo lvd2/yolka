@@ -1,0 +1,118 @@
+Effects player.
+
+
+Prerequisites:
+
+ - Set SEL_OUT (JP2) jumper to MISO mode
+ - For music: ESP32 with the AY-3-8910 emulator (see ay-emul in the root of
+   this repository), connected to J2 (serial):
+     J2 pin 1 (TxD) -- ESP32 GPIO16
+     J2 pin 3 (GND) -- ESP32 GND
+   J2 pin 2 (RxD) is not used. Effects work without the ESP32 as well.
+
+
+Effects (number shown on the 7-segment indicator):
+
+ 0 -- text            (see text.c)
+ 1 -- music lights    (see lights.c)
+ 2 -- snowfall        (see snow.c)
+ 3 -- candles         (see candles.c)
+ 4 -- decorated tree  (see tree.c)
+ 5 -- garland comet   (see comet.c)
+ 6 -- plasma          (see plasma.c)
+ 7 -- classic garland (see garland.c)
+ 8 -- fire            (see fire.c)
+ 9 -- fireworks       (see fireworks.c)
+
+The indicator has one digit, so there is no room for more effects.
+
+Effect 0 is silent: it shows a text letter by letter, 10 to 12 s each:
+
+ DIHALT2027
+ С НОВЫМ ГОДОМ!!!
+
+SHOW_TEXTS in config.h chooses what happens after reset (then run make):
+
+ 1 -- the show: DIHALT2027, then all the effects with the song (one round,
+      3 min 30 s), then С НОВЫМ ГОДОМ!!!, then the device halts: the LEDs and
+      the indicator go dark, the sound chip silent, the buttons no longer
+      work. Reset starts the show again.
+ 0 -- no texts and no effect 0: the song starts right after reset, the effects
+      and the song go round endlessly
+
+For another text, add it to text.c together with the characters it needs: the
+font there has only those that are used.
+
+All the other effects follow the song:
+
+ 1 -- bass lights the bottom of the tree, chords the top, the melody is a row
+      that goes up and down with the pitch, sleigh bells are white sparkles
+ 2 -- flakes appear on the beat and step down with the sleigh bells; lying
+      snow glints with the bells and glows with the bass
+ 3 -- every melody note makes a pair of flames leap up, the higher the note
+      the higher the tier; the glow around the flames swells with the bass
+ 4 -- half of the baubles light up with the bass, the other half with the
+      chords; the star flashes with every melody note
+ 5 -- the comet surges on every beat, its head flashes and takes a new colour
+      with every melody note, so the tail shows the last notes
+ 6 -- the plasma flows faster and gets brighter on the beat, the melody shifts
+      its colours
+ 7 -- 4 wires of coloured bulbs, switched on every beat or every eighth note;
+      the 8 modes (chase, pairs, waves, build-up, running back, twinkle, flash,
+      glow) change every 2 bars
+ 8 -- flames leap up on the beat, higher with the bass; every melody note
+      throws up an ember, low notes on the left, high notes on the right
+ 9 -- rockets take off and burst on the bass notes, the higher the melody the
+      higher they fly; bursts crackle with the sleigh bells
+
+They get their cues (beat, bass, chords, melody, bells) from beat.c, which
+takes them from the song itself. So they work without the ESP32 as well, just
+silently.
+
+LED positions, neighbours and drawing helpers for effects are in board.c.
+
+Wave, star and splash (wave.c, star.c, splash.c) are no longer used: the files
+are kept, but not compiled.
+
+The song has 9 parts, 20 to 31 s each, one for every effect from 1 to 9. The
+next effect starts together with the next part, so a round of them takes
+exactly one song (3 min 30 s).
+
+SW5 (rt) -- go to the next effect immediately
+SW4 (lf) -- go to the previous effect immediately
+            (after SW4/SW5 the chosen effect stays, no automatic switching
+            until reset, and the show doesn't halt; effect 0 stops the song
+            and shows the two texts in turn, leaving it starts the song from
+            the beginning)
+SW2 (up) -- volume up
+SW3 (dn) -- volume down
+            (10 steps from full volume to silence; full volume after reset)
+
+
+Music: "Jingle Bells" (James Pierpont, 1857, public domain), starts
+after DIHALT2027. If an effect from 1 to 9 was chosen with the buttons, the song
+repeats endlessly. The verse and the chorus
+come back in different arrangements:
+
+ 1 -- intro, verse
+ 2 -- chorus, half of it again with variations
+ 3 -- interlude, verse with variations
+ 4 -- chorus in swing
+ 5 -- chorus in C minor as a music box
+ 6 -- solo in C minor
+ 7 -- verse with a counter-melody
+ 8 -- bridge, chorus in D major with everything at once
+ 9 -- end of the chorus in E major, quiet ending
+
+It uses the usual tricks of the chip: bass made with the envelope generator,
+chords as fast arpeggios, echo, slides and drums mixed into the bass channel.
+
+The music is a ProTracker 3 module, xmas_song.pt3, linked into the firmware as it is.
+Open it in Vortex Tracker II to change it, save it as .pt3 and run make. Set the
+chip frequency there to 1.75 MHz, as the firmware does, for the right pitch.
+pt3_player.c is a player for any such module: 50 times a second it computes the AY
+registers, and music.c sends them over USART1 (921600 baud, 8N1).
+
+The lights follow the module as well, see song.c: a beat is 4 rows or 16 frames,
+melody notes are taken from channel B, and a table there says at which position
+every part of the song starts. Another song needs its own table.
